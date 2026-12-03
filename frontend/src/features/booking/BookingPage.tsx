@@ -1,9 +1,11 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { ApiError, errorMessage } from '@/shared/api/problem';
 import { formatMoney } from '@/shared/format/money';
 import { t } from '@/shared/i18n';
+import { cn } from '@/shared/lib/utils';
+import { BrandMark } from '@/shared/ui/brand-mark';
 import { Button } from '@/shared/ui/button';
 import { ConfirmedStep } from './ConfirmedStep';
 import { DetailsStep } from './DetailsStep';
@@ -97,78 +99,87 @@ export function BookingPage() {
   const professionalName = (id: string) => professionals.find((p) => p.id === id)?.name ?? '';
 
   return (
-    <Shell>
-      <header className="flex flex-col gap-1 text-center">
-        <h1 className="text-2xl font-semibold">{business.name}</h1>
-        <p className="text-muted-foreground text-sm">{t.booking.title}</p>
-        {saved && !confirmed && (
-          <p className="text-sm">{t.booking.welcomeBack(saved.name.trim().split(/\s+/)[0] ?? saved.name)}</p>
-        )}
-      </header>
+    <Shell name={business.name} step={confirmed ? TOTAL_STEPS + 1 : step}>
+      {saved && !confirmed && (
+        <p className="eyebrow">{t.booking.welcomeBack(saved.name.trim().split(/\s+/)[0] ?? saved.name)}</p>
+      )}
 
       {!confirmed && (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 border-b pb-3">
           {step > 1 ? (
-            <Button variant="ghost" size="sm" onClick={back}>
+            <Button variant="ghost" size="sm" className="-ml-3" onClick={back}>
               <ArrowLeft />
               {t.booking.back}
             </Button>
           ) : (
             <span />
           )}
-          <span className="text-muted-foreground text-sm">{t.booking.step(step, TOTAL_STEPS)}</span>
+          <span className="text-muted-foreground text-xs tracking-[0.18em] uppercase">
+            {t.booking.step(step, TOTAL_STEPS)}
+          </span>
         </div>
       )}
 
       {notice && (
-        <p role="alert" className="text-destructive rounded-md border border-current p-3 text-sm">
+        <p role="alert" className="text-destructive border-l-2 border-current py-1 pl-3 text-sm">
           {notice}
         </p>
       )}
 
       {confirmed ? (
-        <ConfirmedStep booking={confirmed} timeZone={business.timeZone} onAnother={reset} />
+        <ConfirmedStep
+          booking={confirmed}
+          timeZone={business.timeZone}
+          phone={saved?.phone}
+          onAnother={reset}
+        />
       ) : services.length === 0 ? (
-        <p className="text-muted-foreground text-center">{t.booking.nothingToBook}</p>
+        <p className="text-muted-foreground">{t.booking.nothingToBook}</p>
       ) : step === 1 ? (
-        <section aria-label={t.booking.steps.service} className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{t.booking.steps.service}</h2>
-          {services.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className="bg-card hover:bg-muted flex items-center justify-between gap-3 rounded-xl border p-4 text-left shadow-sm"
-              onClick={() => pickService(s)}
-            >
-              <span className="flex flex-col">
-                <span className="font-medium">{s.name}</span>
-                <span className="text-muted-foreground text-sm">{t.booking.minutes(s.durationMinutes)}</span>
-              </span>
-              <span className="font-medium">{formatMoney(s.price, s.currency)}</span>
-            </button>
-          ))}
+        <section aria-label={t.booking.steps.service} className="flex flex-col gap-2">
+          <h2 className="text-3xl">{t.booking.steps.service}</h2>
+          <ul className="divide-border flex flex-col divide-y">
+            {services.map((s, i) => (
+              <li key={s.id} className="rise" style={{ '--i': i } as React.CSSProperties}>
+                <button
+                  type="button"
+                  className="group focus-visible:bg-accent/40 flex w-full flex-col gap-1 py-5 text-left outline-none"
+                  onClick={() => pickService(s)}
+                >
+                  <span className="flex items-baseline gap-3">
+                    <span className="font-display group-hover:text-primary text-xl font-medium transition-colors">
+                      {s.name}
+                    </span>
+                    <span className="leader" aria-hidden />
+                    <span className="font-display text-primary text-xl font-semibold tabular-nums">
+                      {formatMoney(s.price, s.currency)}
+                    </span>
+                  </span>
+                  <span className="text-muted-foreground text-xs tracking-[0.18em] uppercase">
+                    {t.booking.minutes(s.durationMinutes)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : step === 2 && service ? (
-        <section aria-label={t.booking.steps.professional} className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{t.booking.steps.professional}</h2>
-          <button
-            type="button"
-            className="bg-card hover:bg-muted flex flex-col rounded-xl border p-4 text-left shadow-sm"
-            onClick={() => setChoice('any')}
-          >
-            <span className="font-medium">{t.booking.anyProfessional}</span>
-            <span className="text-muted-foreground text-sm">{t.booking.anyProfessionalHint}</span>
-          </button>
-          {eligible(service).map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className="bg-card hover:bg-muted rounded-xl border p-4 text-left font-medium shadow-sm"
-              onClick={() => setChoice(p)}
-            >
-              {p.name}
-            </button>
-          ))}
+        <section aria-label={t.booking.steps.professional} className="flex flex-col gap-2">
+          <h2 className="text-3xl">{t.booking.steps.professional}</h2>
+          <ul className="divide-border flex flex-col divide-y">
+            <li>
+              <ChoiceRow
+                title={t.booking.anyProfessional}
+                hint={t.booking.anyProfessionalHint}
+                onClick={() => setChoice('any')}
+              />
+            </li>
+            {eligible(service).map((p) => (
+              <li key={p.id}>
+                <ChoiceRow title={p.name} onClick={() => setChoice(p)} />
+              </li>
+            ))}
+          </ul>
         </section>
       ) : step === 3 && service ? (
         <TimeStep
@@ -204,6 +215,87 @@ export function BookingPage() {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto flex min-h-full w-full max-w-lg flex-col gap-5 p-4 pb-10">{children}</main>;
+function ChoiceRow({ title, hint, onClick }: { title: string; hint?: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="group focus-visible:bg-accent/40 flex w-full items-center justify-between gap-4 py-5 text-left outline-none"
+      onClick={onClick}
+    >
+      <span className="flex flex-col gap-1">
+        <span className="font-display group-hover:text-primary text-xl font-medium transition-colors">
+          {title}
+        </span>
+        {hint && <span className="text-muted-foreground text-sm">{hint}</span>}
+      </span>
+      <ArrowRight className="text-primary size-5 shrink-0 transition-transform group-hover:translate-x-1" />
+    </button>
+  );
+}
+
+const STEP_NAMES = [
+  t.booking.steps.service,
+  t.booking.steps.professional,
+  t.booking.steps.time,
+  t.booking.steps.details,
+];
+const ROMAN = ['I', 'II', 'III', 'IV'];
+
+/**
+ * Layout of the booking site. From lg up: a fixed "poster" column with the business and the steps, and the
+ * current step on the right. On a phone, the poster shrinks to a header.
+ */
+function Shell({ name, step, children }: { name?: string; step?: number; children: React.ReactNode }) {
+  if (!name) {
+    return (
+      <main className="mx-auto flex min-h-full w-full max-w-xl flex-col justify-center gap-5 p-6">
+        {children}
+      </main>
+    );
+  }
+
+  return (
+    <div className="min-h-full lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <header className="bg-card bg-stripes relative flex flex-col gap-6 border-b px-6 pt-8 pb-7 lg:sticky lg:top-0 lg:h-screen lg:justify-between lg:border-r lg:border-b-0 lg:px-12 lg:py-14">
+        <div className="flex flex-col gap-5">
+          <BrandMark name={name} className="size-14 text-2xl lg:size-16" />
+          <div className="flex flex-col gap-3">
+            <p className="eyebrow">{t.booking.title}</p>
+            <h1 className="text-5xl leading-[0.95] font-semibold text-balance lg:text-7xl">{name}</h1>
+          </div>
+        </div>
+
+        {step !== undefined && (
+          <ol aria-label={t.booking.progress} className="hidden flex-col gap-3 lg:flex">
+            {STEP_NAMES.map((label, i) => {
+              const state = i + 1 < step ? 'done' : i + 1 === step ? 'current' : 'next';
+              return (
+                <li
+                  key={label}
+                  aria-current={state === 'current' ? 'step' : undefined}
+                  className={cn(
+                    'flex items-baseline gap-4 text-sm transition-colors',
+                    state === 'current' ? 'text-foreground' : 'text-muted-foreground',
+                    state === 'next' && 'opacity-50',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'font-display w-7 text-lg',
+                      state === 'next' ? 'text-muted-foreground' : 'text-primary',
+                    )}
+                  >
+                    {ROMAN[i]}
+                  </span>
+                  <span className={cn(state === 'current' && 'border-primary border-b pb-0.5')}>{label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </header>
+
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-6 pt-8 pb-14 lg:py-16">{children}</main>
+    </div>
+  );
 }

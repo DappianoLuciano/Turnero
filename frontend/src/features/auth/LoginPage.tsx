@@ -5,8 +5,8 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { errorMessage } from '@/shared/api/problem';
 import { t } from '@/shared/i18n';
+import { BrandMark } from '@/shared/ui/brand-mark';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { login } from './auth-api';
@@ -41,16 +41,22 @@ export function LoginPage() {
   const { errors } = form.formState;
 
   return (
-    <main className="bg-muted/40 flex min-h-full items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <p className="text-muted-foreground text-sm font-semibold">{t.app.name}</p>
-          <CardTitle>
-            <h1 className="text-xl">{t.auth.login.title}</h1>
-          </CardTitle>
-          <CardDescription>{t.auth.login.subtitle}</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <div className="grid min-h-full lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+      <aside className="bg-card bg-stripes relative flex flex-col justify-between gap-10 border-b px-6 py-8 lg:border-r lg:border-b-0 lg:px-14 lg:py-14">
+        <BrandMark name={t.app.name} className="size-12 text-xl" />
+        <div className="flex flex-col gap-4">
+          <p className="eyebrow">{t.app.tagline}</p>
+          <p className="font-display text-5xl leading-[0.95] font-semibold lg:text-8xl">{t.app.name}</p>
+          <p className="text-muted-foreground hidden max-w-sm lg:block">{t.auth.login.poster}</p>
+        </div>
+      </aside>
+
+      <main className="flex items-center justify-center px-6 py-10">
+        <div className="rise flex w-full max-w-sm flex-col gap-8">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-4xl">{t.auth.login.title}</h1>
+            <p className="text-muted-foreground text-sm">{t.auth.login.subtitle}</p>
+          </div>
           <form
             noValidate
             className="flex flex-col gap-4"
@@ -89,8 +95,8 @@ export function LoginPage() {
               {mutation.isPending ? t.auth.login.submitting : t.auth.login.submit}
             </Button>
           </form>
-        </CardContent>
-      </Card>
-    </main>
+        </div>
+      </main>
+    </div>
   );
 }

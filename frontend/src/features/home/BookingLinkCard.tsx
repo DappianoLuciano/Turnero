@@ -20,10 +20,10 @@ export function BookingLinkCard({ slug }: { slug: string }) {
   };
 
   return (
-    <section aria-label={text.title} className="bg-card flex flex-col gap-2 rounded-xl border p-4 shadow-sm">
-      <h2 className="text-lg font-semibold">{text.title}</h2>
+    <section aria-label={text.title} className="bg-card frame-gold m-1.5 flex flex-col gap-3 p-5">
+      <h2 className="text-2xl">{text.title}</h2>
       <p className="text-muted-foreground text-sm">{text.description}</p>
-      <p className="bg-muted rounded-md px-3 py-2 text-sm break-all select-all">{url}</p>
+      <p className="text-primary border-b border-dotted pb-1 font-mono text-sm break-all select-all">{url}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={copy}>
           {text.copy}

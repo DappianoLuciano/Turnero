@@ -76,14 +76,16 @@ export function DetailsStep({
 
   return (
     <section aria-label={t.booking.steps.details} className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold">{t.booking.steps.details}</h2>
+      <h2 className="text-3xl">{t.booking.steps.details}</h2>
 
-      <div className="bg-card flex flex-col gap-1 rounded-xl border p-4 text-sm shadow-sm">
-        <span className="text-muted-foreground">{t.booking.details.summary}</span>
-        <span className="font-medium">{service.name}</span>
+      <div className="bg-card frame-gold m-1.5 flex flex-col gap-1 p-5 text-sm">
+        <span className="eyebrow">{t.booking.details.summary}</span>
+        <span className="font-display text-2xl font-medium">{service.name}</span>
         <span>{professionalName}</span>
         <WhenText startsAt={slot.startsAt} timeZone={timeZone} />
-        <span className="font-medium">{formatMoney(service.price, service.currency)}</span>
+        <span className="font-display text-primary text-xl font-semibold">
+          {formatMoney(service.price, service.currency)}
+        </span>
       </div>
 
       <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
