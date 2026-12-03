@@ -7,16 +7,24 @@ import { product } from '@/shared/config/product';
 export const esAR = {
   app: {
     name: product.name,
+    tagline: product.description,
     loading: 'Cargando…',
   },
   common: {
     /** Las fechas se escriben siempre día/mes/año. */
     datePlaceholder: 'dd/mm/aaaa',
   },
+  calendar: {
+    previousMonth: 'Mes anterior',
+    nextMonth: 'Mes siguiente',
+    today: 'Hoy',
+    selected: 'Elegido',
+  },
   auth: {
     login: {
       title: 'Ingresá a tu cuenta',
       subtitle: 'Gestioná los turnos de tu negocio',
+      poster: 'Agenda, clientes, cobros y caja. Todo en un mismo lugar.',
       email: 'Email',
       emailPlaceholder: 'vos@tunegocio.com',
       password: 'Contraseña',
@@ -391,6 +399,7 @@ export const esAR = {
     nothingToBook: 'Por el momento este negocio no tiene turnos disponibles para reservar online.',
     welcomeBack: (name: string) => `¡Hola de nuevo, ${name}!`,
     step: (current: number, total: number) => `Paso ${current} de ${total}`,
+    progress: 'Pasos de la reserva',
     back: 'Volver',
     steps: {
       service: 'Elegí un servicio',
@@ -430,6 +439,18 @@ export const esAR = {
       price: 'Precio',
       payAtPlace: 'El pago se hace en el local.',
       another: 'Reservar otro turno',
+      whatsapp: 'Guardar mi turno en WhatsApp',
+      whatsappHint: 'Se abre WhatsApp con tu turno ya escrito: tocá Enviar y te queda guardado en tu chat.',
+      whatsappMessage: (b: { name: string; business: string; when: string; what: string; price: string }) =>
+        `¡Hola ${b.name}! Tu turno en *${b.business}* quedó confirmado ✂️
+
+` +
+        `📅 ${b.when}
+💈 ${b.what}
+💵 ${b.price}
+
+` +
+        'El pago se hace en el local. ¡Te esperamos!',
     },
     unavailable: 'Ese horario se acaba de ocupar. Elegí otro, por favor.',
   },

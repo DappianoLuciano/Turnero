@@ -1,8 +1,13 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Api.Modules.Notifications.Contracts;
 using Api.Tests.Infrastructure;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Tests.Modules.Booking;
 
@@ -236,6 +241,58 @@ public sealed class PublicBookingEndpointsTests(PostgresFixture db) : IAsyncLife
         var customersB = await SendAsync(HttpMethod.Get, "/api/customers?search=Ana", tokenB);
 
         (await customersB.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("items").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_booking_queues_the_WhatsApp_confirmation_for_the_customer_and_a_rejected_one_does_not()
+    {
+        var notifier = new RecordingNotifier();
+        await using var app = db.Api.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IBookingNotifier>(notifier)));
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var booking = new { professionalId = _lucas, serviceId = _cut, startsAt = At(10), customerName = "Ana Pérez", customerPhone = "11 5555-1234" };
+
+        var ok = await client.PostAsJsonAsync($"/api/public/{_t.A.Slug}/appointments", booking, Ct);
+        ok.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var sent = await notifier.NextAsync();
+        sent.CustomerName.ShouldBe("Ana Pérez");
+        sent.CustomerPhone.ShouldBe("11 5555-1234");
+        sent.ServiceName.ShouldBe("Corte");
+        sent.ProfessionalName.ShouldBe("Lucas");
+        sent.StartsAt.ShouldBe(At(10));
+        sent.TimeZone.ShouldBe("America/Argentina/Buenos_Aires");
+        sent.Price.ShouldBe(8500m);
+
+        // The same time again is taken: no message.
+        var taken = await client.PostAsJsonAsync($"/api/public/{_t.A.Slug}/appointments", booking, Ct);
+        taken.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        await Task.Delay(300, Ct);
+        notifier.Count.ShouldBe(0);
+    }
+
+    private sealed class RecordingNotifier : IBookingNotifier
+    {
+        private readonly ConcurrentQueue<BookingConfirmation> _sent = new();
+
+        public int Count => _sent.Count;
+
+        public void BookingConfirmed(BookingConfirmation confirmation) => _sent.Enqueue(confirmation);
+
+        /// <summary>The message is queued when the response completes, which can be just after the client reads it.</summary>
+        public async Task<BookingConfirmation> NextAsync()
+        {
+            for (var i = 0; i < 50; i++)
+            {
+                if (_sent.TryDequeue(out var confirmation))
+                {
+                    return confirmation;
+                }
+
+                await Task.Delay(100, Ct);
+            }
+
+            throw new TimeoutException("No booking confirmation was queued.");
+        }
     }
 
     private Task<HttpResponseMessage> AvailabilityAsync(string slug, Guid professional, Guid service, DateOnly date) =>

@@ -3,6 +3,7 @@ using Api.Modules.Booking;
 using Api.Modules.Businesses;
 using Api.Modules.CashRegister;
 using Api.Modules.Customers;
+using Api.Modules.Notifications;
 using Api.Modules.Payments;
 using Api.Modules.Reports;
 using Api.Modules.Schedules;
@@ -26,6 +27,7 @@ internal static class ModuleRegistry
             .AddBusinessesModule()
             .AddCashRegisterModule()
             .AddCustomersModule()
+            .AddNotificationsModule()
             .AddPaymentsModule()
             .AddReportsModule()
             .AddSchedulesModule()

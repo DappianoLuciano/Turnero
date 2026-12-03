@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/shared/i18n';
+import { formatDate, todayIn } from '@/shared/time/business-time';
 import { renderApp } from '@/test/render';
 import { API, problem, server } from '@/test/server';
 
@@ -119,6 +120,32 @@ describe('public booking site', () => {
     expect(screen.getByRole('button', { name: 'Mateo' })).toBeInTheDocument();
   });
 
+  it('picks any other day in the calendar and asks for the times of that day', async () => {
+    setup();
+    const dates: string[] = [];
+    server.use(
+      http.get(`${API}/api/public/demo/availability`, ({ request }) => {
+        const date = new URL(request.url).searchParams.get('date') ?? '';
+        dates.push(date);
+        return HttpResponse.json({ date, isClosed: false, slots: [tenAm] });
+      }),
+    );
+    renderApp('/r/demo');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Barba/ }));
+    await userEvent.click(await screen.findByRole('button', { name: t.booking.time.otherDate }));
+    await userEvent.click(await screen.findByRole('button', { name: t.calendar.nextMonth }));
+    // First day of next month (always ahead of today and within the 90 days the API accepts).
+    await userEvent.click(screen.getByRole('button', { name: / 1 de / }));
+
+    const today = todayIn(business.timeZone);
+    const [year, month] = today.split('-').map(Number) as [number, number];
+    const firstOfNext = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+    expect(await screen.findByRole('button', { name: formatDate(firstOfNext) })).toBeInTheDocument();
+    expect(dates).toContain(firstOfNext);
+    expect(screen.queryByRole('button', { name: t.calendar.nextMonth })).not.toBeInTheDocument();
+  });
+
   it('books a time end to end without an account and remembers the customer on this device', async () => {
     setup();
     const sent = captureBooking();
@@ -142,6 +169,19 @@ describe('public booking site', () => {
     // 13:00Z is 10:00 in the business's zone, written as day/month/year.
     expect(screen.getByText(/07\/01\/2030 · 10:00/)).toBeInTheDocument();
     expect(screen.getByText(t.booking.confirmed.payAtPlace)).toBeInTheDocument();
+    // WhatsApp opens on the customer's own chat with the confirmation written.
+    const whatsapp = screen.getByRole('link', { name: t.booking.confirmed.whatsapp });
+    const href = new URL(whatsapp.getAttribute('href') ?? '');
+    expect(href.origin + href.pathname).toBe('https://wa.me/5491155551234');
+    expect(href.searchParams.get('text')).toBe(
+      t.booking.confirmed.whatsappMessage({
+        name: 'Ana',
+        business: business.name,
+        when: 'Lunes 7 de enero, 10:00',
+        what: 'Corte · Lucas',
+        price: '$ 8.500',
+      }),
+    );
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
       name: 'Ana Pérez',
       phone: '11 5555-1234',

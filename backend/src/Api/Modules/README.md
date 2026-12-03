@@ -26,3 +26,4 @@ Registrar el módulo en [ModuleRegistry.cs](ModuleRegistry.cs). Las reglas las c
 | `Payments`     | ✅ creado    | Cobros de turnos, append-only con anulaciones (Mercado Pago y señas: pendiente) |
 | `CashRegister` | ✅ creado    | Caja: efectivo esperado del día (cobros en efectivo + movimientos manuales), cierre diario. Append-only |
 | `Customers`    | ✅ creado    | Clientes del negocio |
+| `Notifications`| ✅ creado    | Confirmación de reservas por WhatsApp (Cloud API de Meta), en segundo plano. Sin tablas (ADR 0014) |

@@ -1,6 +1,7 @@
 using Api.Modules.Appointments.Contracts;
 using Api.Modules.Businesses.Contracts;
 using Api.Modules.Customers.Contracts;
+using Api.Modules.Notifications.Contracts;
 using Api.Modules.Schedules.Contracts;
 using Api.Modules.Services.Contracts;
 using Api.Modules.Staff.Contracts;
@@ -141,8 +142,8 @@ internal static class CreatePublicBooking
     private static async Task<IResult> HandleAsync(
         [FromRoute] string slug, CreatePublicBookingRequest request, IBusinessDirectory businesses,
         IServiceCatalog catalog, IProfessionalDirectory professionals, IAvailabilityService availability,
-        ICustomerRegistry customers, IAppointmentCreator appointments, TimeProvider clock,
-        CancellationToken cancellationToken)
+        ICustomerRegistry customers, IAppointmentCreator appointments, IBookingNotifier notifier,
+        HttpContext httpContext, TimeProvider clock, CancellationToken cancellationToken)
     {
         _ = slug; // Resolved to the tenant by PublicTenantFilter; declared so it appears in the OpenAPI contract.
         var business = await businesses.GetCurrentAsync(cancellationToken)
@@ -175,6 +176,21 @@ internal static class CreatePublicBooking
 
         var service = (await catalog.GetByIdsAsync([request.ServiceId], cancellationToken)).Single();
         var professional = (await professionals.GetByIdsAsync([request.ProfessionalId], cancellationToken)).Single();
+
+        // WhatsApp confirmation only once the response went out: by then the transaction is committed (a failed
+        // commit turns the response into an error, and nothing is sent).
+        var confirmation = new BookingConfirmation(customer.Name, request.CustomerPhone, business.Name, service.Name,
+            professional.Name, created.StartsAt, business.TimeZone, created.Price, created.Currency);
+        httpContext.Response.OnCompleted(() =>
+        {
+            if (httpContext.Response.StatusCode == StatusCodes.Status201Created)
+            {
+                notifier.BookingConfirmed(confirmation);
+            }
+
+            return Task.CompletedTask;
+        });
+
         return TypedResults.Created($"/api/public/{business.Slug}/appointments/{created.Id}", new PublicBookingResponse(
             created.Id, business.Name, service.Name, professional.Name, customer.Name, created.StartsAt, created.EndsAt,
             created.Price, created.Currency));
