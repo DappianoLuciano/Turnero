@@ -27,6 +27,9 @@ artifacts/
 node_modules/
 dist/
 dev-dist/
+.deploy/
+.logs/
+.vercel/
 coverage/
 *.tsbuildinfo
 .vite/

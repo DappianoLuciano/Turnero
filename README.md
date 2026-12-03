@@ -52,6 +52,35 @@ Usuario de prueba: **owner@demo.local** / **Demo1234!**
 > Si cambiás las contraseñas del `.env` después de crear el volumen, recreá la base:
 > `docker compose down -v && docker compose up -d`.
 
+## Demo comercial: Panny Barber
+
+Barbería de ejemplo con Agustín como barbero, servicios, horarios, clientes, ~3 semanas de turnos y cobros:
+
+```bash
+cd backend && dotnet run --project src/Api -- seed   # crea el negocio y el usuario de Agustín
+dotnet run --project src/Api                         # con la API corriendo:
+node ../scripts/seed-panny-demo.mjs                  # carga los datos (si ya hay, no hace nada)
+```
+
+- Panel: http://localhost:5173/app/login → **agustin@pannybarber.local** / **Panny1234!**
+- Reservas: http://localhost:5173/r/panny-barber
+
+### Mostrarla online (Vercel + túnel)
+
+Con `vercel login` hecho una vez, doble clic en **`Levantar demo.cmd`** (o `node scripts/demo-up.mjs`). Abre Docker
+Desktop si está cerrado, levanta Postgres y la API (y la reinicia si se cae; log en `.logs/api.log`), y deja la demo
+online. Si la API ya está corriendo, alcanza con `node scripts/demo-online.mjs`.
+
+Abre un túnel gratis (localhost.run, por SSH) hacia la API local, compila el frontend y lo publica en Vercel con
+`/api` redirigido al túnel. Al terminar imprime los links de reservas y panel. Funciona **mientras la PC, la API y esa
+ventana sigan abiertas**. Cada pedido tarda 2 o 3 segundos porque pasa por el túnel. Para algo permanente, la API y la
+base tienen que vivir en un servidor (Railway, Render, Fly.io…).
+
+Para que la confirmación de la reserva llegue por WhatsApp, seguí [docs/whatsapp.md](docs/whatsapp.md).
+
+Los turnos se generan alrededor de la fecha en que corre el script. Para regenerarlos con fechas nuevas:
+`docker compose down -v && docker compose up -d`, y volver a correr el seed y el script.
+
 ## Tests, lint y formato
 
 ```bash
