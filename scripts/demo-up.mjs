@@ -12,7 +12,7 @@
 // Ctrl+C (o cerrar la ventana) corta la API que levantó este script y el túnel. Docker queda abierto.
 
 import { execFileSync, spawn } from "node:child_process";
-import { createWriteStream, mkdirSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { API, ROOT, isHealthy, isWindows, keepOnline, log, sleep } from "./demo-online.mjs";
 
@@ -106,7 +106,41 @@ function shutdown() {
   process.exit(0);
 }
 
+const LOCK = path.join(LOGS, "demo-up.pid");
+
+/**
+ * Only one copy may run: two copies open two tunnels and keep publishing over each other (and one deletes the
+ * other's vercel.json while compiling), so the site jumps between tunnels and /api stops answering.
+ */
+function acquireLock() {
+  mkdirSync(LOGS, { recursive: true });
+  if (existsSync(LOCK)) {
+    const pid = Number(readFileSync(LOCK, "utf8"));
+    if (pid && pid !== process.pid && isRunning(pid)) {
+      throw new Error(`La demo ya está corriendo en otra ventana (proceso ${pid}). Usá esa, o cerrala y volvé a abrir esta.`);
+    }
+  }
+  writeFileSync(LOCK, String(process.pid));
+  process.on("exit", () => {
+    try {
+      if (Number(readFileSync(LOCK, "utf8")) === process.pid) rmSync(LOCK);
+    } catch {
+      // already gone
+    }
+  });
+}
+
+function isRunning(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function main() {
+  acquireLock();
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
   process.on("SIGHUP", shutdown); // closing the console window on Windows
