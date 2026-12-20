@@ -61,6 +61,10 @@ export const esAR = {
       cashExpected: 'Efectivo esperado en caja',
       upcoming: 'Próximos turnos de hoy',
       noUpcoming: 'No quedan turnos programados para hoy.',
+      appointmentsOn: (day: string) => `Turnos del ${day}`,
+      upcomingOn: (day: string) => `Turnos del ${day}`,
+      noUpcomingOn: (day: string) => `No hay turnos programados para el ${day}.`,
+      closedToday: (day: string) => `Hoy no se atiende: te mostramos el ${day}, el próximo día de trabajo.`,
       bookingLink: {
         title: 'Tu enlace de reservas',
         description:
