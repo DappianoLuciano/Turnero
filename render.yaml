@@ -22,3 +22,5 @@ services:
         value: "true"
       - key: WhatsApp__Enabled
         value: "false"
+      - key: Reminders__PublicUrl
+        value: https://turnero-demo-eosin.vercel.app

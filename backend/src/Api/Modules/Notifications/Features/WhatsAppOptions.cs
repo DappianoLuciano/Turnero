@@ -28,6 +28,12 @@ public sealed class WhatsAppOptions
 
     public string TemplateLanguage { get; set; } = "es_AR";
 
+    /// <summary>
+    /// Approved template for reminders (they start the conversation, so outside a demo they need one). Five body
+    /// parameters: name, business, date and time, service with professional, link to cancel or change. Empty: text.
+    /// </summary>
+    public string ReminderTemplateName { get; set; } = string.Empty;
+
     /// <summary>Country code added to local numbers (Argentina: 54).</summary>
     public string DefaultCountryCode { get; set; } = "54";
 

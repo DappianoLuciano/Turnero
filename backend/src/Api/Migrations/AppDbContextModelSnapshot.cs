@@ -47,6 +47,10 @@ namespace Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("customer_id");
 
+                    b.Property<DateTimeOffset?>("DayBeforeReminderAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("day_before_reminder_at");
+
                     b.Property<DateTimeOffset>("EndsAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
@@ -69,6 +73,10 @@ namespace Api.Migrations
                     b.Property<Guid>("ServiceId")
                         .HasColumnType("uuid")
                         .HasColumnName("service_id");
+
+                    b.Property<DateTimeOffset?>("SoonReminderAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("soon_reminder_at");
 
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone")
@@ -108,6 +116,12 @@ namespace Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .IsUnicode(true)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("address");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -117,6 +131,12 @@ namespace Api.Migrations
                         .IsUnicode(true)
                         .HasColumnType("char(3)")
                         .HasColumnName("currency");
+
+                    b.Property<string>("Instagram")
+                        .HasMaxLength(30)
+                        .IsUnicode(true)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("instagram");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -138,6 +158,12 @@ namespace Api.Migrations
                         .IsUnicode(true)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("time_zone");
+
+                    b.Property<string>("WhatsAppPhone")
+                        .HasMaxLength(20)
+                        .IsUnicode(true)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("whatsapp_phone");
 
                     b.HasKey("Id")
                         .HasName("pk_businesses");

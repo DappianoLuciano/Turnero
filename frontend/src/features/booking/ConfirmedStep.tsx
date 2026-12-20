@@ -1,37 +1,45 @@
-import { CalendarPlus } from 'lucide-react';
+import { CalendarClock, CalendarPlus } from 'lucide-react';
+import { Link } from 'react-router';
 import { formatMoney } from '@/shared/format/money';
 import { t } from '@/shared/i18n';
 import { googleCalendarLink, icsHref, type CalendarEvent } from '@/shared/lib/calendar';
 import { Button } from '@/shared/ui/button';
+import { BusinessContact } from './BusinessContact';
 import { WhenText } from './WhenText';
-import type { PublicBooking } from './booking-api';
+import { managePath, type PublicBooking, type PublicCatalog } from './booking-api';
 
 interface Props {
+  slug: string;
   booking: PublicBooking;
-  timeZone: string;
+  business: PublicCatalog['business'];
+  /** Set when this booking replaced another one: whether the old one could be cancelled. */
+  replaced?: 'ok' | 'failed' | null;
   onAnother: () => void;
 }
 
 const REMINDER_MINUTES = 120;
 
-function calendarEvent(booking: PublicBooking): CalendarEvent {
+function calendarEvent(booking: PublicBooking, address: string | null, manageUrl: string): CalendarEvent {
   return {
     id: booking.appointmentId,
     title: t.booking.confirmed.eventTitle(booking.serviceName, booking.businessName),
-    details: t.booking.confirmed.eventDetails({
+    details: `${t.booking.confirmed.eventDetails({
       who: booking.professionalName,
       // Plain spaces (Intl uses non-breaking ones) and no cents when there are none.
       price: formatMoney(booking.price, booking.currency).replace(/\s/g, ' ').replace(/,00$/, ''),
-    }),
+    })}\n\n${t.booking.confirmed.eventManage(manageUrl)}`,
     startsAt: booking.startsAt,
     endsAt: booking.endsAt,
+    location: address,
     reminderMinutes: REMINDER_MINUTES,
   };
 }
 
 /** The booking as a ticket: double gold frame, dotted leaders between labels and values. */
-export function ConfirmedStep({ booking, timeZone, onAnother }: Props) {
-  const event = calendarEvent(booking);
+export function ConfirmedStep({ slug, booking, business, replaced, onAnother }: Props) {
+  const timeZone = business.timeZone;
+  const manage = managePath(slug, booking.appointmentId, booking.manageToken);
+  const event = calendarEvent(booking, business.address, `${window.location.origin}${manage}`);
   const rows: [string, React.ReactNode][] = [
     [t.booking.confirmed.when, <WhenText key="when" startsAt={booking.startsAt} timeZone={timeZone} />],
     [t.booking.confirmed.what, booking.serviceName],
@@ -57,6 +65,15 @@ export function ConfirmedStep({ booking, timeZone, onAnother }: Props) {
         </dl>
       </div>
 
+      {replaced && (
+        <p
+          role={replaced === 'failed' ? 'alert' : 'status'}
+          className={replaced === 'failed' ? 'text-destructive text-sm' : 'text-primary text-sm'}
+        >
+          {replaced === 'failed' ? t.booking.confirmed.replaceFailed : t.booking.confirmed.replaced}
+        </p>
+      )}
+
       <div className="flex flex-col gap-2">
         <Button asChild size="lg" className="self-start">
           <a href={icsHref(event)} download="turno.ics">
@@ -75,10 +92,22 @@ export function ConfirmedStep({ booking, timeZone, onAnother }: Props) {
         </a>
       </div>
 
+      <div className="flex flex-col gap-2">
+        <Button asChild variant="outline" className="self-start">
+          <Link to={manage}>
+            <CalendarClock />
+            {t.booking.confirmed.manage}
+          </Link>
+        </Button>
+        <p className="text-muted-foreground text-sm">{t.booking.confirmed.manageHint}</p>
+      </div>
+
       <p className="text-muted-foreground text-sm">{t.booking.confirmed.payAtPlace}</p>
-      <Button variant="outline" className="self-start" onClick={onAnother}>
+      <Button variant="ghost" className="self-start" onClick={onAnother}>
         {t.booking.confirmed.another}
       </Button>
+
+      <BusinessContact business={business} />
     </section>
   );
 }

@@ -43,6 +43,13 @@ public sealed class Appointment : ITenantEntity
 
     public string Currency { get; private set; } = Money.DefaultCurrency;
     public string? Notes { get; private set; }
+
+    /// <summary>When the reminder of the day before was sent (null: not sent).</summary>
+    public DateTimeOffset? DayBeforeReminderAt { get; private set; }
+
+    /// <summary>When the reminder of a couple of hours before was sent (null: not sent).</summary>
+    public DateTimeOffset? SoonReminderAt { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
@@ -65,6 +72,18 @@ public sealed class Appointment : ITenantEntity
     public void Reschedule(Guid professionalId, Guid serviceId, DateTimeOffset startsAt, int durationMinutes,
         Money price, string? notes, DateTimeOffset now) =>
         Apply(professionalId, serviceId, startsAt, durationMinutes, price, notes, now);
+
+    public void MarkReminded(bool dayBefore, DateTimeOffset now)
+    {
+        if (dayBefore)
+        {
+            DayBeforeReminderAt = BusinessTimeZone.EnsureUtc(now);
+        }
+        else
+        {
+            SoonReminderAt = BusinessTimeZone.EnsureUtc(now);
+        }
+    }
 
     public void SetStatus(AppointmentStatus status, DateTimeOffset now)
     {

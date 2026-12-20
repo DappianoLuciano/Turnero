@@ -5,6 +5,7 @@ import {
   CreditCard,
   Home,
   Scissors,
+  Store,
   Users,
   UserSquare2,
   Wallet,
@@ -29,4 +30,5 @@ export const navItems: NavItem[] = [
   { to: '/app/payments', label: t.panel.nav.payments, icon: CreditCard },
   { to: '/app/cash-register', label: t.panel.nav.cashRegister, icon: Wallet },
   { to: '/app/reports', label: t.panel.nav.reports, icon: BarChart3 },
+  { to: '/app/business', label: t.panel.nav.business, icon: Store },
 ];

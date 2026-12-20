@@ -5,6 +5,7 @@ using Api.Modules.Notifications.Contracts;
 using Api.Modules.Schedules.Contracts;
 using Api.Modules.Services.Contracts;
 using Api.Modules.Staff.Contracts;
+using Api.Shared.Auth;
 using Api.Shared.Errors;
 using Api.Shared.Tenancy;
 using Api.Shared.Time;
@@ -15,9 +16,11 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace Api.Modules.Booking.Features;
 
 // Everything in this file is PUBLIC (no login): responses carry only what a customer needs to book.
-// Never add customers, prices of past appointments, notes or anything about other people.
+// Never add customers, prices of past appointments, notes or anything about other people. The one exception is the
+// customer's own booking, behind its signed link (GetManagedBooking).
 
-public sealed record PublicBusinessResponse(string Name, string Slug, string TimeZone, string Currency);
+public sealed record PublicBusinessResponse(
+    string Name, string Slug, string TimeZone, string Currency, string? WhatsAppPhone, string? Address, string? Instagram);
 
 public sealed record PublicServiceResponse(Guid Id, string Name, int DurationMinutes, decimal Price, string Currency);
 
@@ -41,7 +44,25 @@ public sealed record PublicBookingResponse(
     DateTimeOffset StartsAt,
     DateTimeOffset EndsAt,
     decimal Price,
-    string Currency);
+    string Currency,
+    string ManageToken);
+
+/// <param name="CanCancel">Scheduled and still far enough ahead (<see cref="BookingRules.CancelHoursBefore"/>).</param>
+public sealed record PublicManagedBookingResponse(
+    Guid AppointmentId,
+    string BusinessName,
+    Guid ServiceId,
+    string ServiceName,
+    string ProfessionalName,
+    string CustomerName,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    decimal Price,
+    string Currency,
+    string Status,
+    bool CanCancel);
+
+public sealed record CancelManagedBookingRequest(string Token);
 
 /// <summary>GET /api/public/{slug}/catalog: the business, what it offers and who performs it.</summary>
 internal static class GetPublicCatalog
@@ -72,7 +93,8 @@ internal static class GetPublicCatalog
         var offered = bookable.SelectMany(p => p.ServiceIds).ToHashSet();
 
         return TypedResults.Ok(new PublicCatalogResponse(
-            new PublicBusinessResponse(business.Name, business.Slug, business.TimeZone, business.Currency),
+            new PublicBusinessResponse(business.Name, business.Slug, business.TimeZone, business.Currency,
+                business.WhatsAppPhone, business.Address, business.Instagram),
             allServices.Where(s => offered.Contains(s.Id))
                 .Select(s => new PublicServiceResponse(s.Id, s.Name, s.DurationMinutes, s.Price, s.Currency)).ToList(),
             bookable));
@@ -142,7 +164,7 @@ internal static class CreatePublicBooking
     private static async Task<IResult> HandleAsync(
         [FromRoute] string slug, CreatePublicBookingRequest request, IBusinessDirectory businesses,
         IServiceCatalog catalog, IProfessionalDirectory professionals, IAvailabilityService availability,
-        ICustomerRegistry customers, IAppointmentCreator appointments, IBookingNotifier notifier,
+        ICustomerRegistry customers, IAppointmentCreator appointments, IBookingNotifier notifier, SignedLinks links,
         HttpContext httpContext, TimeProvider clock, CancellationToken cancellationToken)
     {
         _ = slug; // Resolved to the tenant by PublicTenantFilter; declared so it appears in the OpenAPI contract.
@@ -193,14 +215,102 @@ internal static class CreatePublicBooking
 
         return TypedResults.Created($"/api/public/{business.Slug}/appointments/{created.Id}", new PublicBookingResponse(
             created.Id, business.Name, service.Name, professional.Name, customer.Name, created.StartsAt, created.EndsAt,
-            created.Price, created.Currency));
+            created.Price, created.Currency, links.Sign(SignedLinks.ManageBooking, created.Id)));
     }
+}
+
+/// <summary>GET /api/public/{slug}/appointments/{id}?token=: the customer's own booking, from the link they got.</summary>
+internal static class GetManagedBooking
+{
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapGet("/appointments/{id:guid}", HandleAsync)
+            .WithName("GetManagedBooking")
+            .WithTags("PublicBooking")
+            .Produces<PublicManagedBookingResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+    private static async Task<IResult> HandleAsync(
+        [FromRoute] string slug, Guid id, string? token, SignedLinks links, IAppointmentSelfService appointments,
+        IBusinessDirectory businesses, IServiceCatalog catalog, IProfessionalDirectory professionals,
+        ICustomerDirectory customers, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        _ = slug;
+        var appointment = await ManagedBooking.FindAsync(id, token, links, appointments, cancellationToken);
+        var business = await businesses.GetCurrentAsync(cancellationToken)
+            ?? throw AppException.NotFound("business_not_found", "Business not found.");
+        var service = (await catalog.GetByIdsAsync([appointment.ServiceId], cancellationToken)).SingleOrDefault();
+        var professional = (await professionals.GetByIdsAsync([appointment.ProfessionalId], cancellationToken))
+            .SingleOrDefault();
+        var customer = (await customers.GetByIdsAsync([appointment.CustomerId], cancellationToken)).SingleOrDefault();
+
+        return TypedResults.Ok(new PublicManagedBookingResponse(
+            appointment.Id, business.Name, appointment.ServiceId, service?.Name ?? string.Empty,
+            professional?.Name ?? string.Empty, customer?.Name ?? string.Empty, appointment.StartsAt, appointment.EndsAt,
+            appointment.Price, appointment.Currency, appointment.Status,
+            ManagedBooking.CanCancel(appointment, clock.GetUtcNow())));
+    }
+}
+
+/// <summary>POST /api/public/{slug}/appointments/{id}/cancel: the customer cancels from their link.</summary>
+internal static class CancelManagedBooking
+{
+    internal sealed class Validator : AbstractValidator<CancelManagedBookingRequest>
+    {
+        public Validator() => RuleFor(r => r.Token).NotEmpty().WithErrorCode("required").MaximumLength(64);
+    }
+
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapPost("/appointments/{id:guid}/cancel", HandleAsync)
+            .WithName("CancelManagedBooking")
+            .WithTags("PublicBooking")
+            .RequireRateLimiting(PublicRateLimiting.BookingPolicy)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+    private static async Task<IResult> HandleAsync(
+        [FromRoute] string slug, Guid id, CancelManagedBookingRequest request, SignedLinks links,
+        IAppointmentSelfService appointments, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        _ = slug;
+        var appointment = await ManagedBooking.FindAsync(id, request.Token, links, appointments, cancellationToken);
+        if (!ManagedBooking.CanCancel(appointment, clock.GetUtcNow()) || !await appointments.CancelAsync(id, cancellationToken))
+        {
+            throw AppException.Conflict("cannot_cancel",
+                "This appointment can no longer be cancelled online.");
+        }
+
+        return TypedResults.NoContent();
+    }
+}
+
+internal static class ManagedBooking
+{
+    /// <summary>A wrong token looks exactly like a missing appointment.</summary>
+    public static async Task<SelfServiceAppointment> FindAsync(
+        Guid id, string? token, SignedLinks links, IAppointmentSelfService appointments,
+        CancellationToken cancellationToken)
+    {
+        var found = links.Verify(SignedLinks.ManageBooking, id, token)
+            ? await appointments.FindAsync(id, cancellationToken)
+            : null;
+        return found ?? throw AppException.NotFound("appointment_not_found", "Appointment not found.");
+    }
+
+    public static bool CanCancel(SelfServiceAppointment appointment, DateTimeOffset now) =>
+        appointment.Status == "Scheduled"
+        && appointment.StartsAt - now >= TimeSpan.FromHours(BookingRules.CancelHoursBefore);
 }
 
 internal static class BookingRules
 {
     /// <summary>How far ahead a customer can book.</summary>
     public const int MaxDaysAhead = 90;
+
+    /// <summary>Customers can cancel or change their booking online up to this many hours before it starts.</summary>
+    public const int CancelHoursBefore = 2;
+
 
     public static void EnsureBookableDate(DateOnly date, string timeZone, TimeProvider clock)
     {

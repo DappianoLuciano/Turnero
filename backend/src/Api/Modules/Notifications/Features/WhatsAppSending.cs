@@ -79,15 +79,21 @@ internal sealed class WhatsAppClient(HttpClient http)
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    public async Task SendBookingConfirmationAsync(
-        string to, BookingConfirmation confirmation, WhatsAppOptions settings, CancellationToken cancellationToken)
+    public Task SendBookingConfirmationAsync(
+        string to, BookingConfirmation confirmation, WhatsAppOptions settings, CancellationToken cancellationToken) =>
+        SendAsync(to, BookingMessage.Text(confirmation), settings.TemplateName,
+            BookingMessage.TemplateParameters(confirmation), settings, cancellationToken);
+
+    /// <summary>A template message when <paramref name="templateName"/> is set, otherwise free text.</summary>
+    public async Task SendAsync(string to, string text, string templateName, IReadOnlyList<string> templateParameters,
+        WhatsAppOptions settings, CancellationToken cancellationToken)
     {
-        object body = settings.TemplateName.Length > 0
+        object body = templateName.Length > 0
             ? new TemplateMessage(Product, to, "template", new Template(
-                settings.TemplateName,
+                templateName,
                 new Language(settings.TemplateLanguage),
-                [new Component("body", [.. BookingMessage.TemplateParameters(confirmation).Select(p => new Parameter("text", p))])]))
-            : new TextMessage(Product, to, "text", new Text(BookingMessage.Text(confirmation), PreviewUrl: false));
+                [new Component("body", [.. templateParameters.Select(p => new Parameter("text", p))])]))
+            : new TextMessage(Product, to, "text", new Text(text, PreviewUrl: false));
 
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{settings.ApiVersion}/{settings.PhoneNumberId}/messages")
         {

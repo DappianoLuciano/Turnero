@@ -1,17 +1,19 @@
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { ApiError, errorMessage } from '@/shared/api/problem';
 import { formatMoney } from '@/shared/format/money';
 import { t } from '@/shared/i18n';
-import { cn } from '@/shared/lib/utils';
-import { BrandMark } from '@/shared/ui/brand-mark';
 import { Button } from '@/shared/ui/button';
+import { Shell } from './BookingShell';
 import { ConfirmedStep } from './ConfirmedStep';
 import { DetailsStep } from './DetailsStep';
 import { loadSavedCustomer, type SavedCustomer } from './saved-customer';
 import { TimeStep } from './TimeStep';
+import { WhenText } from './WhenText';
 import {
+  useCancelManagedBooking,
+  useManagedBooking,
   usePublicCatalog,
   type BookableSlot,
   type PublicBooking,
@@ -23,6 +25,9 @@ import {
 type Choice = PublicProfessional | 'any';
 
 const TOTAL_STEPS = 4;
+
+/** `?cambiar=<id>&t=<token>`: the customer is moving that booking; once the new one is made, it is cancelled. */
+const REPLACE_PARAM = 'cambiar';
 
 /** Public booking site of a business (/r/:slug): no login, mobile first, one decision per screen. */
 export function BookingPage() {
@@ -36,6 +41,14 @@ export function BookingPage() {
   const [notice, setNotice] = useState<string | null>(null);
   // Read once: the saved customer of this device (null the first time or when storage is unavailable).
   const [saved, setSaved] = useState<SavedCustomer | null>(() => loadSavedCustomer());
+  const [searchParams, setSearchParams] = useSearchParams();
+  const replaceId = searchParams.get(REPLACE_PARAM) ?? '';
+  const replaceToken = searchParams.get('t') ?? '';
+  const replacing = useManagedBooking(slug, replaceId, replaceToken);
+  const cancelOld = useCancelManagedBooking(slug);
+  const [replaced, setReplaced] = useState<'ok' | 'failed' | null>(null);
+  const [preselected, setPreselected] = useState(false);
+  const oldBooking = replacing.data?.canCancel ? replacing.data : null;
 
   if (catalog.isPending) {
     return (
@@ -66,12 +79,15 @@ export function BookingPage() {
   const { business, services, professionals } = catalog.data;
   const eligible = (s: PublicService) => professionals.filter((p) => p.serviceIds.includes(s.id));
 
+  const stopReplacing = () => setSearchParams({}, { replace: true });
+
   const reset = () => {
     setService(null);
     setChoice(null);
     setSlot(null);
     setConfirmed(null);
     setNotice(null);
+    setReplaced(null);
   };
 
   const pickService = (picked: PublicService) => {
@@ -81,6 +97,13 @@ export function BookingPage() {
     // With a single professional there is nothing to choose.
     setChoice(options.length === 1 ? (options[0] ?? null) : null);
   };
+
+  // Moving a booking: start from its service (once, as soon as it is known).
+  if (oldBooking && !preselected) {
+    setPreselected(true);
+    const old = services.find((s) => s.id === oldBooking.serviceId);
+    if (old && !service) pickService(old);
+  }
 
   const step = confirmed ? 0 : !service ? 1 : !choice ? 2 : !slot ? 3 : 4;
 
@@ -102,6 +125,28 @@ export function BookingPage() {
     <Shell name={business.name} step={confirmed ? TOTAL_STEPS + 1 : step}>
       {saved && !confirmed && (
         <p className="eyebrow">{t.booking.welcomeBack(saved.name.trim().split(/\s+/)[0] ?? saved.name)}</p>
+      )}
+
+      {oldBooking && !confirmed && (
+        <div className="frame-gold bg-card m-1.5 flex flex-col gap-2 p-4 text-sm">
+          <p>
+            {t.booking.manage.replacing}{' '}
+            <strong className="font-medium">
+              <WhenText startsAt={oldBooking.startsAt} timeZone={business.timeZone} />
+            </strong>
+          </p>
+          <p className="text-muted-foreground">{t.booking.manage.replacingPick}</p>
+          <button
+            type="button"
+            className="text-primary self-start text-xs tracking-[0.18em] uppercase underline-offset-4 hover:underline"
+            onClick={() => {
+              reset();
+              stopReplacing();
+            }}
+          >
+            {t.booking.manage.keepOld}
+          </button>
+        </div>
       )}
 
       {!confirmed && (
@@ -150,7 +195,13 @@ export function BookingPage() {
       )}
 
       {confirmed ? (
-        <ConfirmedStep booking={confirmed} timeZone={business.timeZone} onAnother={reset} />
+        <ConfirmedStep
+          slug={slug}
+          booking={confirmed}
+          business={business}
+          replaced={replaced}
+          onAnother={reset}
+        />
       ) : services.length === 0 ? (
         <p className="text-muted-foreground">{t.booking.nothingToBook}</p>
       ) : step === 1 ? (
@@ -222,6 +273,16 @@ export function BookingPage() {
           onBooked={(booking, customer) => {
             setSaved(customer);
             setConfirmed(booking);
+            if (oldBooking) {
+              cancelOld.mutate(
+                { id: oldBooking.appointmentId, token: replaceToken },
+                {
+                  onSuccess: () => setReplaced('ok'),
+                  onError: () => setReplaced('failed'),
+                  onSettled: stopReplacing,
+                },
+              );
+            }
           }}
         />
       ) : null}
@@ -324,73 +385,6 @@ function SelectionLine({
           {t.booking.selection.change}
         </button>
       )}
-    </div>
-  );
-}
-
-const STEP_NAMES = [
-  t.booking.steps.service,
-  t.booking.steps.professional,
-  t.booking.steps.time,
-  t.booking.steps.details,
-];
-const ROMAN = ['I', 'II', 'III', 'IV'];
-
-/**
- * Layout of the booking site. From lg up: a fixed "poster" column with the business and the steps, and the
- * current step on the right. On a phone, the poster shrinks to a header.
- */
-function Shell({ name, step, children }: { name?: string; step?: number; children: React.ReactNode }) {
-  if (!name) {
-    return (
-      <main className="mx-auto flex min-h-full w-full max-w-xl flex-col justify-center gap-5 p-6">
-        {children}
-      </main>
-    );
-  }
-
-  return (
-    <div className="min-h-full lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <header className="bg-card bg-stripes relative flex flex-col gap-6 border-b px-6 pt-8 pb-7 lg:sticky lg:top-0 lg:h-screen lg:justify-between lg:border-r lg:border-b-0 lg:px-12 lg:py-14">
-        <div className="flex flex-col gap-5">
-          <BrandMark name={name} className="size-14 text-2xl lg:size-16" />
-          <div className="flex flex-col gap-3">
-            <p className="eyebrow">{t.booking.title}</p>
-            <h1 className="text-5xl leading-[0.95] font-semibold text-balance lg:text-7xl">{name}</h1>
-          </div>
-        </div>
-
-        {step !== undefined && (
-          <ol aria-label={t.booking.progress} className="hidden flex-col gap-3 lg:flex">
-            {STEP_NAMES.map((label, i) => {
-              const state = i + 1 < step ? 'done' : i + 1 === step ? 'current' : 'next';
-              return (
-                <li
-                  key={label}
-                  aria-current={state === 'current' ? 'step' : undefined}
-                  className={cn(
-                    'flex items-baseline gap-4 text-sm transition-colors',
-                    state === 'current' ? 'text-foreground' : 'text-muted-foreground',
-                    state === 'next' && 'opacity-50',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'font-display w-7 text-lg',
-                      state === 'next' ? 'text-muted-foreground' : 'text-primary',
-                    )}
-                  >
-                    {ROMAN[i]}
-                  </span>
-                  <span className={cn(state === 'current' && 'border-primary border-b pb-0.5')}>{label}</span>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </header>
-
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-6 pt-8 pb-14 lg:py-16">{children}</main>
     </div>
   );
 }

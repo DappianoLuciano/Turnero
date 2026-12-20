@@ -240,6 +240,48 @@ public sealed class AppointmentsEndpointsTests(PostgresFixture db) : IAsyncLifet
         (await SendAsync(HttpMethod.Get, $"/api/customers/{_customer}", _token)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task Customer_history_and_visit_stats_and_the_inactive_filter()
+    {
+        // Ana came 60 days ago and has nothing booked; Beto came 60 days ago but is booked again; Carla came recently.
+        var past = DateTimeOffset.UtcNow.AddDays(-60);
+        var beto = await CreateAsync("/api/customers", _token, new { name = "Beto", phone = "1155550001" });
+        var carla = await CreateAsync("/api/customers", _token, new { name = "Carla", phone = "1155550002" });
+        var anaVisit = await IdOfAsync(await BookAsync(_token, past));
+        var betoVisit = await IdOfAsync(await BookAsync(_token, past.AddHours(1), customer: beto));
+        var carlaVisit = await IdOfAsync(await BookAsync(_token, DateTimeOffset.UtcNow.AddDays(-3), customer: carla));
+        foreach (var id in new[] { anaVisit, betoVisit, carlaVisit })
+        {
+            (await SetStatusAsync(id, "Completed")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        await IdOfAsync(await BookAsync(_token, DateTimeOffset.UtcNow.AddDays(5), customer: beto));
+
+        var inactive = await (await SendAsync(HttpMethod.Get, "/api/customers?inactiveDays=30", _token)).Content
+            .ReadFromJsonAsync<JsonElement>(Ct);
+        inactive.GetProperty("items").EnumerateArray().Select(c => c.GetProperty("name").GetString())
+            .ShouldBe(["Ana Pérez"]);
+        var ana = inactive.GetProperty("items")[0];
+        ana.GetProperty("visits").GetInt32().ShouldBe(1);
+        ana.GetProperty("lastVisitAt").GetDateTimeOffset().ShouldBe(past, TimeSpan.FromMinutes(1));
+
+        var betoCard = await (await SendAsync(HttpMethod.Get, $"/api/customers/{beto}", _token)).Content
+            .ReadFromJsonAsync<JsonElement>(Ct);
+        betoCard.GetProperty("nextAppointmentAt").ValueKind.ShouldBe(JsonValueKind.String);
+
+        var history = await (await SendAsync(HttpMethod.Get, $"/api/customers/{beto}/appointments", _token)).Content
+            .ReadFromJsonAsync<JsonElement>(Ct);
+        history.GetArrayLength().ShouldBe(2);
+        history[0].GetProperty("status").GetString().ShouldBe("Scheduled"); // newest first
+        history[1].GetProperty("serviceName").GetString().ShouldBe("Corte");
+
+        // Another business sees none of it.
+        var tokenB = await TokenAsync(_t.B.OwnerEmail);
+        var historyB = await (await SendAsync(HttpMethod.Get, $"/api/customers/{beto}/appointments", tokenB)).Content
+            .ReadFromJsonAsync<JsonElement>(Ct);
+        historyB.GetArrayLength().ShouldBe(0);
+    }
+
     private Task<HttpResponseMessage> BookAsync(
         string token, DateTimeOffset startsAt, Guid? customer = null, Guid? professional = null, Guid? service = null,
         string? notes = null) =>

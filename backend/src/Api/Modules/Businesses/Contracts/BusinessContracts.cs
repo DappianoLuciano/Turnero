@@ -1,7 +1,9 @@
 namespace Api.Modules.Businesses.Contracts;
 
 /// <summary>Public view of a business for other modules.</summary>
-public sealed record BusinessSummary(Guid Id, string Name, string Slug, string TimeZone, string Currency);
+public sealed record BusinessSummary(
+    Guid Id, string Name, string Slug, string TimeZone, string Currency,
+    string? WhatsAppPhone = null, string? Address = null, string? Instagram = null);
 
 /// <summary>Read access to the current tenant's business. Use this instead of querying <c>businesses</c>.</summary>
 public interface IBusinessDirectory
@@ -16,4 +18,11 @@ public interface IBusinessProvisioning
     /// <summary>Creates a business in its own tenant transaction. Must be called with no open transaction.</summary>
     Task<BusinessSummary> CreateAsync(string name, string slug, string? timeZone = null,
         CancellationToken cancellationToken = default);
+}
+
+/// <summary>Every business, for background jobs that work tenant by tenant (reminders). ADR 0016.</summary>
+public interface IBusinessRegistry
+{
+    /// <summary>Ids of all businesses. Must be called with no open transaction.</summary>
+    Task<IReadOnlyList<Guid>> ListIdsAsync(CancellationToken cancellationToken = default);
 }

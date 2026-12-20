@@ -12,7 +12,8 @@ internal sealed class BusinessDirectory(AppDbContext db) : IBusinessDirectory
     public Task<BusinessSummary?> GetCurrentAsync(CancellationToken cancellationToken = default) =>
         db.Set<Business>()
             .AsNoTracking()
-            .Select(b => new BusinessSummary(b.Id, b.Name, b.Slug, b.TimeZone, b.Currency))
+            .Select(b => new BusinessSummary(
+                b.Id, b.Name, b.Slug, b.TimeZone, b.Currency, b.WhatsAppPhone, b.Address, b.Instagram))
             .SingleOrDefaultAsync(cancellationToken);
 }
 
@@ -39,5 +40,20 @@ internal sealed class BusinessProvisioning(AppDbContext db, TenantScope scope, T
         }, cancellationToken);
 
         return new BusinessSummary(business.Id, business.Name, business.Slug, business.TimeZone, business.Currency);
+    }
+}
+
+internal sealed class BusinessRegistry(AppDbContext db, TenantContext tenant) : IBusinessRegistry
+{
+    public async Task<IReadOnlyList<Guid>> ListIdsAsync(CancellationToken cancellationToken = default)
+    {
+        // No tenant: only the system_scan policy (SELECT of businesses, nothing else) lets these rows through.
+        tenant.Set(null, null);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync($"SELECT set_config({TenantSettings.SystemScan}, 'on', true)", cancellationToken);
+        var ids = await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM businesses ORDER BY id")
+            .ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ids;
     }
 }

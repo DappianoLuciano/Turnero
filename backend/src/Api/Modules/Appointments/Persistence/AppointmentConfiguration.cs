@@ -14,6 +14,8 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(a => a.Currency).HasColumnType("char(3)").IsRequired();
         builder.Property(a => a.Notes).HasMaxLength(Appointment.NotesMaxLength);
+        builder.Property(a => a.DayBeforeReminderAt);
+        builder.Property(a => a.SoonReminderAt);
         builder.HasIndex(a => new { a.BusinessId, a.StartsAt });
         builder.HasIndex(a => new { a.ProfessionalId, a.StartsAt });
         builder.HasIndex(a => a.CustomerId);

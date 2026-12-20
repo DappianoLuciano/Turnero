@@ -12,7 +12,10 @@ internal static class AppointmentsModule
             .AddScoped<IAppointmentLookup, AppointmentLookup>()
             .AddScoped<IAppointmentStatistics, AppointmentStatistics>()
             .AddScoped<IAppointmentOccupancy, AppointmentOccupancy>()
-            .AddScoped<IAppointmentCreator, AppointmentCreator>();
+            .AddScoped<IAppointmentCreator, AppointmentCreator>()
+            .AddScoped<ICustomerVisits, CustomerVisits>()
+            .AddScoped<IAppointmentSelfService, AppointmentSelfService>()
+            .AddScoped<IAppointmentReminders, AppointmentReminders>();
 
     public static void MapAppointmentsEndpoints(ApiRouteGroups groups)
     {
@@ -20,5 +23,6 @@ internal static class AppointmentsModule
         CreateAppointment.Map(groups.Tenant);
         UpdateAppointment.Map(groups.Tenant);
         ChangeAppointmentStatus.Map(groups.Tenant);
+        ListCustomerAppointments.Map(groups.Tenant);
     }
 }

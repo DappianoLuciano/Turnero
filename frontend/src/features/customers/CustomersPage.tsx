@@ -1,10 +1,12 @@
 import { MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { useSession } from '@/features/auth/use-session';
 import { useBusiness } from '@/features/business/business-api';
 import { errorMessage } from '@/shared/api/problem';
 import { t } from '@/shared/i18n';
 import { whatsAppLink, whatsAppNumber } from '@/shared/lib/whatsapp';
+import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -17,6 +19,10 @@ import {
   useUpdateCustomer,
   type Customer,
 } from './customers-api';
+import { lastVisitText } from './visit-text';
+
+/** "Hace mucho que no vienen": customers to invite back. */
+const INACTIVE_OPTIONS = [30, 45] as const;
 
 type Editing = { mode: 'create' } | { mode: 'edit'; customer: Customer } | null;
 
@@ -34,10 +40,12 @@ export function CustomersPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Editing>(null);
+  const [inactiveDays, setInactiveDays] = useState<number | null>(null);
 
   // Archiving is no longer offered: customers archived before are listed too, and saving one restores it.
-  const customers = useCustomers({ search, includeArchived: true, page });
+  const customers = useCustomers({ search, includeArchived: true, inactiveDays, page });
   const business = useBusiness();
+  const timeZone = business.data?.timeZone ?? 'America/Argentina/Buenos_Aires';
   const bookingUrl = business.data ? `${window.location.origin}/r/${business.data.slug}` : '';
   const create = useCreateCustomer();
   const update = useUpdateCustomer();
@@ -109,6 +117,26 @@ export function CustomersPage() {
         </div>
       </div>
 
+      <div role="group" aria-label={t.customers.filters.label} className="flex flex-wrap gap-2">
+        {[null, ...INACTIVE_OPTIONS].map((days) => (
+          <Button
+            key={days ?? 'all'}
+            size="sm"
+            variant={inactiveDays === days ? 'default' : 'outline'}
+            aria-pressed={inactiveDays === days}
+            onClick={() => {
+              setInactiveDays(days);
+              setPage(1);
+            }}
+          >
+            {days === null ? t.customers.filters.all : t.customers.filters.inactive(days)}
+          </Button>
+        ))}
+      </div>
+      {inactiveDays !== null && !!data?.items.length && (
+        <p className="text-muted-foreground text-sm">{t.customers.inactiveHint}</p>
+      )}
+
       {update.isError && !editing && (
         <p role="alert" className="text-destructive text-sm">
           {errorMessage(update.error)}
@@ -126,7 +154,13 @@ export function CustomersPage() {
         </p>
       )}
       {data?.items.length === 0 && (
-        <p className="text-muted-foreground">{search ? t.customers.emptySearch : t.customers.empty}</p>
+        <p className="text-muted-foreground">
+          {search
+            ? t.customers.emptySearch
+            : inactiveDays !== null
+              ? t.customers.emptyInactive(inactiveDays)
+              : t.customers.empty}
+        </p>
       )}
 
       <ul className="flex flex-col gap-2">
@@ -137,13 +171,28 @@ export function CustomersPage() {
           >
             <div className="min-w-0">
               <p className="flex items-center gap-2 font-medium">
-                <span className="truncate">{customer.name}</span>
+                <Link
+                  to={`/app/customers/${customer.id}`}
+                  aria-label={t.customers.open(customer.name)}
+                  className="hover:text-primary truncate underline-offset-4 hover:underline"
+                >
+                  {customer.name}
+                </Link>
               </p>
               {(customer.phone || customer.email) && (
                 <p className="text-muted-foreground truncate text-sm">
                   {[customer.phone, customer.email].filter(Boolean).join(' · ')}
                 </p>
               )}
+              <p
+                className={cn(
+                  'truncate text-sm',
+                  inactiveDays !== null ? 'text-primary' : 'text-muted-foreground',
+                )}
+              >
+                {lastVisitText(customer.lastVisitAt, timeZone)}
+                {customer.visits > 0 && ` · ${t.customers.visits(customer.visits)}`}
+              </p>
               {customer.notes && <p className="text-muted-foreground truncate text-sm">{customer.notes}</p>}
             </div>
             {canDelete && confirmingId === customer.id ? (

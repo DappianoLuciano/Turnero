@@ -19,6 +19,7 @@ internal static class AuthServiceCollectionExtensions
         }
 
         services.AddSingleton<TokenService>();
+        services.AddSingleton<SignedLinks>();
         services.AddSingleton<ClaimsTenantResolver>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

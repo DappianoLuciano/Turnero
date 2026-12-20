@@ -295,6 +295,45 @@ public sealed class PublicBookingEndpointsTests(PostgresFixture db) : IAsyncLife
         }
     }
 
+    [Fact]
+    public async Task The_customer_sees_and_cancels_their_booking_with_the_link_and_the_time_is_free_again()
+    {
+        var booked = await BookAsync(_t.A.Slug, At(10), "Ana", "1155550000");
+        booked.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var body = await booked.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var id = body.GetProperty("appointmentId").GetGuid();
+        var token = body.GetProperty("manageToken").GetString()!;
+
+        var managed = await SendAsync(HttpMethod.Get, $"/api/public/{_t.A.Slug}/appointments/{id}?token={token}", null);
+        managed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var view = await managed.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        view.GetProperty("customerName").GetString().ShouldBe("Ana");
+        view.GetProperty("serviceName").GetString().ShouldBe("Corte");
+        view.GetProperty("canCancel").GetBoolean().ShouldBeTrue();
+
+        // A wrong token, or the right one on another business, looks like a missing appointment.
+        (await SendAsync(HttpMethod.Get, $"/api/public/{_t.A.Slug}/appointments/{id}?token=AAAAAAAAAAAAAAAAAAAAAA", null))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Get, $"/api/public/{_t.B.Slug}/appointments/{id}?token={token}", null))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Post, $"/api/public/{_t.A.Slug}/appointments/{id}/cancel", null, new { token = "x" }))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        (await SendAsync(HttpMethod.Post, $"/api/public/{_t.A.Slug}/appointments/{id}/cancel", null, new { token }))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var after = await (await SendAsync(HttpMethod.Get, $"/api/public/{_t.A.Slug}/appointments/{id}?token={token}", null))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        after.GetProperty("status").GetString().ShouldBe("Cancelled");
+        after.GetProperty("canCancel").GetBoolean().ShouldBeFalse();
+        var again = await SendAsync(HttpMethod.Post, $"/api/public/{_t.A.Slug}/appointments/{id}/cancel", null, new { token });
+        again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ErrorCodeAsync(again)).ShouldBe("cannot_cancel");
+
+        // The time can be booked again.
+        (await BookAsync(_t.A.Slug, At(10), "Beto", "1155550001")).StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
     private Task<HttpResponseMessage> AvailabilityAsync(string slug, Guid professional, Guid service, DateOnly date) =>
         SendAsync(HttpMethod.Get,
             $"/api/public/{slug}/availability?professionalId={professional}&serviceId={service}&date={date:yyyy-MM-dd}", null);

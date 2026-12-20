@@ -2,7 +2,10 @@ import { Navigate, type RouteObject } from 'react-router';
 import { BookingPage } from '@/features/booking/BookingPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
+import { BusinessPage } from '@/features/business/BusinessPage';
+import { CustomerCardPage } from '@/features/customers/CustomerCardPage';
 import { CustomersPage } from '@/features/customers/CustomersPage';
+import { ManageBookingPage } from '@/features/booking/ManageBookingPage';
 import { navItems } from '@/features/panel/navigation';
 import { AgendaPage } from '@/features/agenda/AgendaPage';
 import { CashPage } from '@/features/cash/CashPage';
@@ -19,7 +22,7 @@ import { NotFoundPage } from './NotFoundPage';
 /**
  * Two route zones:
  * - /app/*     business panel (requires login)
- * - /r/:slug/* public booking site of a business
+ * - /r/:slug/* public booking site of a business (/r/:slug/turno/:id?t=… is the customer's own booking)
  */
 export const routes: RouteObject[] = [
   { path: '/', element: <Navigate to="/app" replace /> },
@@ -34,6 +37,8 @@ export const routes: RouteObject[] = [
           { index: true, element: <HomePage /> },
           { path: 'services', element: <ServicesPage /> },
           { path: 'customers', element: <CustomersPage /> },
+          { path: 'customers/:id', element: <CustomerCardPage /> },
+          { path: 'business', element: <BusinessPage /> },
           { path: 'staff', element: <StaffPage /> },
           { path: 'agenda', element: <AgendaPage /> },
           { path: 'payments', element: <PaymentsPage /> },
@@ -53,6 +58,7 @@ export const routes: RouteObject[] = [
                   '/app/cash-register',
                   '/app/reports',
                   '/app/schedules',
+                  '/app/business',
                 ].includes(item.to),
             )
             .map((item) => ({
@@ -63,6 +69,7 @@ export const routes: RouteObject[] = [
       },
     ],
   },
+  { path: '/r/:slug/turno/:id', element: <ManageBookingPage /> },
   { path: '/r/:slug/*', element: <BookingPage /> },
   { path: '*', element: <NotFoundPage /> },
 ];

@@ -9,6 +9,8 @@ export interface CalendarEvent {
   details: string;
   startsAt: string;
   endsAt: string;
+  /** Address of the place, when known. */
+  location?: string | null;
   /** Minutes before the start for the reminder of the .ics file. */
   reminderMinutes?: number;
 }
@@ -38,6 +40,7 @@ export function icsFile(event: CalendarEvent, now: Date = new Date()): string {
     `DTEND:${stamp(event.endsAt)}`,
     `SUMMARY:${text(event.title)}`,
     `DESCRIPTION:${text(event.details)}`,
+    ...(event.location ? [`LOCATION:${text(event.location)}`] : []),
     ...(event.reminderMinutes
       ? [
           'BEGIN:VALARM',
@@ -63,6 +66,7 @@ export function googleCalendarLink(event: CalendarEvent): string {
     text: event.title,
     dates: `${stamp(event.startsAt)}/${stamp(event.endsAt)}`,
     details: event.details,
+    ...(event.location ? { location: event.location } : {}),
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }

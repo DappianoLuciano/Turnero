@@ -35,6 +35,7 @@ const confirmation = {
   endsAt: '2030-01-07T13:30:00Z',
   price: 8500,
   currency: 'ARS',
+  manageToken: 'tok-a1',
 };
 
 function setup(
