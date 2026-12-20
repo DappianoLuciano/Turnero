@@ -25,7 +25,7 @@ export function PanelLayout() {
     <div className="flex h-full">
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          className="fixed inset-0 z-30 bg-black/75 backdrop-blur-sm md:hidden"
           aria-hidden
           onClick={() => setOpen(false)}
         />
@@ -33,8 +33,8 @@ export function PanelLayout() {
 
       <aside
         className={cn(
-          'bg-card bg-stripes fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r transition-transform md:static md:translate-x-0',
-          open ? 'translate-x-0' : '-translate-x-full',
+          'bg-card bg-stripes fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r transition-transform duration-300 ease-out md:static md:w-64 md:translate-x-0 md:shadow-none',
+          open ? 'translate-x-0 shadow-2xl shadow-black/80' : '-translate-x-full',
         )}
       >
         <div className="flex h-20 items-center justify-between border-b px-5">
