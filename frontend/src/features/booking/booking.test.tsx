@@ -120,6 +120,25 @@ describe('public booking site', () => {
     expect(screen.getByRole('button', { name: 'Mateo' })).toBeInTheDocument();
   });
 
+  it('shows what was chosen and lets the customer change it', async () => {
+    setup();
+    renderApp('/r/demo');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Corte/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Lucas' }));
+
+    const selection = screen.getByRole('region', { name: t.booking.selection.label });
+    expect(selection).toHaveTextContent('Corte');
+    expect(selection).toHaveTextContent('Lucas');
+
+    await userEvent.click(screen.getByRole('button', { name: t.booking.selection.changeProfessional }));
+    expect(await screen.findByRole('button', { name: 'Mateo' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: t.booking.selection.changeService }));
+    expect(await screen.findByText(t.booking.step(1, 4))).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: t.booking.selection.label })).not.toBeInTheDocument();
+  });
+
   it('picks any other day in the calendar and asks for the times of that day', async () => {
     setup();
     const dates: string[] = [];
@@ -135,14 +154,15 @@ describe('public booking site', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Barba/ }));
     await userEvent.click(await screen.findByRole('button', { name: t.booking.time.otherDate }));
     await userEvent.click(await screen.findByRole('button', { name: t.calendar.nextMonth }));
-    // First day of next month (always ahead of today and within the 90 days the API accepts).
-    await userEvent.click(screen.getByRole('button', { name: / 1 de / }));
+    // The 15th of next month: always past the 14-day strip (so it is shown on its own) and within the 90 days the
+    // API accepts. (The 1st of next month is already in the strip from the 18th of each month on.)
+    await userEvent.click(screen.getByRole('button', { name: / 15 de / }));
 
     const today = todayIn(business.timeZone);
     const [year, month] = today.split('-').map(Number) as [number, number];
-    const firstOfNext = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
-    expect(await screen.findByRole('button', { name: formatDate(firstOfNext) })).toBeInTheDocument();
-    expect(dates).toContain(firstOfNext);
+    const picked = new Date(Date.UTC(year, month, 15)).toISOString().slice(0, 10);
+    expect(await screen.findByRole('button', { name: formatDate(picked) })).toBeInTheDocument();
+    expect(dates).toContain(picked);
     expect(screen.queryByRole('button', { name: t.calendar.nextMonth })).not.toBeInTheDocument();
   });
 

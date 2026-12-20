@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { ApiError, errorMessage } from '@/shared/api/problem';
@@ -120,6 +120,29 @@ export function BookingPage() {
         </div>
       )}
 
+      {(step === 2 || step === 3) && service && (
+        <Selection
+          service={service}
+          professional={
+            step === 3 ? (choice === 'any' ? t.booking.anyProfessional : choice?.name) : undefined
+          }
+          onChangeService={() => {
+            setNotice(null);
+            setSlot(null);
+            setChoice(null);
+            setService(null);
+          }}
+          onChangeProfessional={
+            step === 3 && eligible(service).length > 1
+              ? () => {
+                  setNotice(null);
+                  setChoice(null);
+                }
+              : undefined
+          }
+        />
+      )}
+
       {notice && (
         <p role="alert" className="text-destructive border-l-2 border-current py-1 pl-3 text-sm">
           {notice}
@@ -141,11 +164,7 @@ export function BookingPage() {
           <ul className="divide-border flex flex-col divide-y">
             {services.map((s, i) => (
               <li key={s.id} className="rise" style={{ '--i': i } as React.CSSProperties}>
-                <button
-                  type="button"
-                  className="group focus-visible:bg-accent/40 flex w-full flex-col gap-1 py-5 text-left outline-none"
-                  onClick={() => pickService(s)}
-                >
+                <OptionButton onClick={() => pickService(s)}>
                   <span className="flex items-baseline gap-3">
                     <span className="font-display group-hover:text-primary text-xl font-medium transition-colors">
                       {s.name}
@@ -158,7 +177,7 @@ export function BookingPage() {
                   <span className="text-muted-foreground text-xs tracking-[0.18em] uppercase">
                     {t.booking.minutes(s.durationMinutes)}
                   </span>
-                </button>
+                </OptionButton>
               </li>
             ))}
           </ul>
@@ -217,19 +236,100 @@ export function BookingPage() {
 
 function ChoiceRow({ title, hint, onClick }: { title: string; hint?: string; onClick: () => void }) {
   return (
+    <OptionButton onClick={onClick}>
+      <span className="font-display group-hover:text-primary text-xl font-medium transition-colors">
+        {title}
+      </span>
+      {hint && <span className="text-muted-foreground text-sm">{hint}</span>}
+    </OptionButton>
+  );
+}
+
+/**
+ * A row that is chosen with one tap: gold bar on the left and a framed arrow on the right, so it reads as a
+ * selectable option (hover, keyboard focus and the press on a phone all light it up).
+ */
+function OptionButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
     <button
       type="button"
-      className="group focus-visible:bg-accent/40 flex w-full items-center justify-between gap-4 py-5 text-left outline-none"
+      className="group hover:bg-accent/30 focus-visible:bg-accent/40 active:bg-accent/50 relative flex w-full items-center gap-4 py-5 pr-1 pl-4 text-left transition-colors outline-none"
       onClick={onClick}
     >
-      <span className="flex flex-col gap-1">
-        <span className="font-display group-hover:text-primary text-xl font-medium transition-colors">
-          {title}
-        </span>
-        {hint && <span className="text-muted-foreground text-sm">{hint}</span>}
+      <span
+        aria-hidden
+        className="bg-primary absolute inset-y-3 left-0 w-0.5 origin-center scale-y-0 transition-transform group-hover:scale-y-100 group-focus-visible:scale-y-100 group-active:scale-y-100"
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">{children}</span>
+      <span
+        aria-hidden
+        className="border-primary/60 text-primary group-hover:bg-primary group-hover:text-primary-foreground group-focus-visible:bg-primary group-focus-visible:text-primary-foreground group-active:bg-primary group-active:text-primary-foreground flex size-9 shrink-0 items-center justify-center border transition-colors"
+      >
+        <ChevronRight className="size-5 transition-transform group-hover:translate-x-0.5" />
       </span>
-      <ArrowRight className="text-primary size-5 shrink-0 transition-transform group-hover:translate-x-1" />
     </button>
+  );
+}
+
+/** What the customer already chose, with a way to change it, shown above the next decision. */
+function Selection({
+  service,
+  professional,
+  onChangeService,
+  onChangeProfessional,
+}: {
+  service: PublicService;
+  professional?: string;
+  onChangeService: () => void;
+  onChangeProfessional?: () => void;
+}) {
+  return (
+    <section
+      aria-label={t.booking.selection.label}
+      className="frame-gold bg-card m-1.5 flex flex-col gap-3 p-4 text-sm"
+    >
+      <span className="eyebrow">{t.booking.selection.label}</span>
+      <SelectionLine onChange={onChangeService} changeLabel={t.booking.selection.changeService}>
+        <span className="font-display text-lg font-medium">{service.name}</span>
+        <span className="text-muted-foreground">
+          {t.booking.minutes(service.durationMinutes)} · {formatMoney(service.price, service.currency)}
+        </span>
+      </SelectionLine>
+      {professional && (
+        <SelectionLine onChange={onChangeProfessional} changeLabel={t.booking.selection.changeProfessional}>
+          <span className="font-display text-lg font-medium">{professional}</span>
+        </SelectionLine>
+      )}
+    </section>
+  );
+}
+
+function SelectionLine({
+  onChange,
+  changeLabel,
+  children,
+}: {
+  onChange?: () => void;
+  changeLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="bg-primary text-primary-foreground flex size-6 shrink-0 items-center justify-center">
+        <Check className="size-4" aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">{children}</span>
+      {onChange && (
+        <button
+          type="button"
+          aria-label={changeLabel}
+          className="text-primary shrink-0 text-xs tracking-[0.18em] uppercase underline-offset-4 outline-none hover:underline focus-visible:underline"
+          onClick={onChange}
+        >
+          {t.booking.selection.change}
+        </button>
+      )}
+    </div>
   );
 }
 

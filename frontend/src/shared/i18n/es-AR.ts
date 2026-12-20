@@ -410,6 +410,12 @@ export const esAR = {
     minutes: (n: number) => `${n} min`,
     anyProfessional: 'Cualquiera disponible',
     anyProfessionalHint: 'Te asignamos a quien tenga lugar en ese horario.',
+    selection: {
+      label: 'Tu elección',
+      change: 'Cambiar',
+      changeService: 'Cambiar el servicio',
+      changeProfessional: 'Cambiar con quién',
+    },
     time: {
       dayLabel: (weekday: string, date: string) => `${weekday} ${date}`,
       otherDate: 'Otra fecha',
