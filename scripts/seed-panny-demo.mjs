@@ -12,6 +12,9 @@
 // cobros de turnos pasados quedarían "de hoy". Solo para esta demo, el último paso los reubica en la
 // hora en que terminó su turno con psql como superusuario (docker compose). Nunca hacer esto con datos reales.
 // Para empezar de cero: `docker compose down -v`, levantar la base, correr el seed y este script.
+//
+// Contra la base en la nube (Neon, ver docs/deploy.md): API_URL con la API de Render y DATABASE_ADMIN_URL con la
+// conexión del rol dueño de Neon; psql corre en un contenedor efímero (docker run postgres:17).
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -20,6 +23,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DB_NAME = process.env.APP_DB_NAME ?? "turnero";
 const API = process.env.API_URL ?? "http://localhost:5080";
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
 const EMAIL = "agustin@pannybarber.local";
 const PASSWORD = "Panny1234!";
 const UTC_OFFSET_HOURS = 3; // America/Argentina/Buenos_Aires (sin horario de verano)
@@ -371,26 +375,11 @@ function backdatePayments() {
        AND b.slug = 'panny-barber'
        AND p.reverses_id IS NULL
        AND p.created_at > a.ends_at;`;
-  execFileSync(
-    "docker",
-    [
-      "compose",
-      "exec",
-      "-T",
-      "postgres",
-      "psql",
-      "-U",
-      "postgres",
-      "-d",
-      DB_NAME,
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-q",
-      "-f",
-      "-",
-    ],
-    { cwd: ROOT, input: sql, stdio: ["pipe", "inherit", "inherit"] },
-  );
+  const psql = ["psql", "-v", "ON_ERROR_STOP=1", "-q", "-f", "-"];
+  const args = ADMIN_URL
+    ? ["run", "--rm", "-i", "postgres:17", ...psql, ADMIN_URL.replace(/\/[^/?]+(\?|$)/, `/${DB_NAME}$1`)]
+    : ["compose", "exec", "-T", "postgres", ...psql, "-U", "postgres", "-d", DB_NAME];
+  execFileSync("docker", args, { cwd: ROOT, input: sql, stdio: ["pipe", "inherit", "inherit"] });
 }
 
 main().catch((err) => {

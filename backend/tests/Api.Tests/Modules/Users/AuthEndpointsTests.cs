@@ -148,6 +148,16 @@ public sealed class AuthEndpointsTests(PostgresFixture db) : IAsyncLifetime
         body.GetProperty("checks").GetProperty("database").GetProperty("status").GetString().ShouldBe("Healthy");
     }
 
+    [Fact]
+    public async Task Liveness_runs_no_checks()
+    {
+        var response = await _client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        body.GetProperty("status").GetString().ShouldBe("Healthy");
+        body.GetProperty("checks").EnumerateObject().ShouldBeEmpty();
+    }
+
     private Task<HttpResponseMessage> LoginAsync(string email, string password) =>
         _client.PostAsJsonAsync("/api/auth/login", new { email, password }, Ct);
 

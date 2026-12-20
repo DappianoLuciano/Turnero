@@ -101,8 +101,8 @@ export function buildSite() {
   writeFileSync(path.join(DEPLOY, ".vercelignore"), ".env*\n.gitignore\n");
 }
 
-/** Points /api to the tunnel and publishes to Vercel. Returns the public production address. */
-function deploy(tunnelUrl) {
+/** Points /api to `tunnelUrl` (the tunnel or the hosted API) and publishes to Vercel. Returns the public address. */
+export function deploy(tunnelUrl) {
   writeFileSync(
     path.join(DEPLOY, "vercel.json"),
     JSON.stringify(

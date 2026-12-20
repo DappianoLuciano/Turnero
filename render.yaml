@@ -1,0 +1,24 @@
+# Render Blueprint: the API as a free Docker web service. Guide: docs/deploy.md
+# Secrets (sync: false) are asked for once, when the Blueprint is created in the Render dashboard.
+services:
+  - type: web
+    name: turnero-api
+    runtime: docker
+    plan: free
+    region: virginia  # Render has no South American region; Neon is in AWS sa-east-1 (São Paulo)
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    # Liveness without the database, so the keep-awake pings don't keep Neon awake too.
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      - key: ConnectionStrings__App
+        sync: false
+      - key: ConnectionStrings__Migrations
+        sync: false
+      - key: Jwt__SigningKey
+        generateValue: true
+      - key: Database__ApplyMigrationsOnStartup
+        value: "true"
+      - key: WhatsApp__Enabled
+        value: "false"

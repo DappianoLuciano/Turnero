@@ -65,7 +65,15 @@ node ../scripts/seed-panny-demo.mjs                  # carga los datos (si ya ha
 - Panel: http://localhost:5173/app/login → **agustin@pannybarber.local** / **Panny1234!**
 - Reservas: http://localhost:5173/r/panny-barber
 
-### Mostrarla online (Vercel + túnel)
+### Online permanente (gratis, sin túnel)
+
+La API en Render, la base en Neon y el frontend en Vercel: anda las 24 horas con la PC apagada. Se configura una sola
+vez siguiendo [docs/deploy.md](docs/deploy.md).
+
+### Mostrarla online desde esta PC (Vercel + túnel)
+
+> Si ya está la versión permanente, no uses esto: vuelve a apuntar Vercel al túnel.
+
 
 Con `vercel login` hecho una vez, doble clic en **`Levantar demo.cmd`** (o `node scripts/demo-up.mjs`). Abre Docker
 Desktop si está cerrado, levanta Postgres y la API (y la reinicia si se cae; log en `.logs/api.log`), y deja la demo
@@ -74,7 +82,7 @@ online. Si la API ya está corriendo, alcanza con `node scripts/demo-online.mjs`
 Abre un túnel gratis (localhost.run, por SSH) hacia la API local, compila el frontend y lo publica en Vercel con
 `/api` redirigido al túnel. Al terminar imprime los links de reservas y panel. Funciona **mientras la PC, la API y esa
 ventana sigan abiertas**. Cada pedido tarda 2 o 3 segundos porque pasa por el túnel. Para algo permanente, la API y la
-base tienen que vivir en un servidor (Railway, Render, Fly.io…).
+base tienen que vivir en un servidor: ver [docs/deploy.md](docs/deploy.md).
 
 Para que la confirmación de la reserva llegue por WhatsApp, seguí [docs/whatsapp.md](docs/whatsapp.md).
 
