@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { t } from '@/shared/i18n';
+import { whatsAppNumber } from '@/shared/lib/whatsapp';
 import { renderApp } from '@/test/render';
 import { API, problem, server, sessionFixture } from '@/test/server';
 
@@ -153,31 +154,30 @@ describe('customers page', () => {
     await userEvent.click(await screen.findByRole('button', { name: t.customers.remove('Ana Pérez') }));
     await userEvent.click(screen.getByRole('button', { name: t.customers.confirmYes }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Archivalo en vez de eliminarlo');
+    expect(await screen.findByRole('alert')).toHaveTextContent('su historial queda guardado');
   });
 
-  it('archives a customer keeping the rest of its data', async () => {
+  it('opens WhatsApp with a come-back message and the booking link', async () => {
     loginAs('Owner');
-    let sentBody: unknown;
     server.use(
       http.get(`${API}/api/customers`, () => HttpResponse.json(page([ana]))),
-      http.put(`${API}/api/customers/${ana.id}`, async ({ request }) => {
-        sentBody = await request.json();
-        return HttpResponse.json({ ...ana, isArchived: true });
-      }),
+      http.get(`${API}/api/businesses/current`, () =>
+        HttpResponse.json({
+          id: sessionFixture.user.businessId,
+          name: 'Demo',
+          slug: 'demo',
+          timeZone: 'America/Argentina/Buenos_Aires',
+          currency: 'ARS',
+        }),
+      ),
     );
     renderApp('/app/customers');
 
-    await userEvent.click(await screen.findByRole('button', { name: t.customers.archive('Ana Pérez') }));
-
-    await expect
-      .poll(() => sentBody)
-      .toEqual({
-        name: 'Ana Pérez',
-        phone: ana.phone,
-        email: ana.email,
-        notes: ana.notes,
-        isArchived: true,
-      });
+    const link = await screen.findByRole('link', { name: t.customers.whatsapp('Ana Pérez') });
+    await waitFor(() => expect(link.getAttribute('href')).toContain('%2Fr%2Fdemo'));
+    const href = new URL(link.getAttribute('href') ?? '');
+    expect(href.origin + href.pathname).toBe(`https://wa.me/${whatsAppNumber(ana.phone ?? '')}`);
+    expect(href.searchParams.get('text')).toMatch(/^¡Hola Ana! Hace mucho que no venís/);
+    expect(screen.queryByRole('button', { name: /Archivar/ })).not.toBeInTheDocument();
   });
 });

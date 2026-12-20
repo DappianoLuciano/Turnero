@@ -107,8 +107,8 @@ export function BookingPage() {
       {!confirmed && (
         <div className="flex items-center justify-between gap-2 border-b pb-3">
           {step > 1 ? (
-            <Button variant="ghost" size="sm" className="-ml-3" onClick={back}>
-              <ArrowLeft />
+            <Button size="lg" className="h-11 px-5 text-sm tracking-[0.14em] uppercase" onClick={back}>
+              <ArrowLeft className="size-5" />
               {t.booking.back}
             </Button>
           ) : (
@@ -150,12 +150,7 @@ export function BookingPage() {
       )}
 
       {confirmed ? (
-        <ConfirmedStep
-          booking={confirmed}
-          timeZone={business.timeZone}
-          phone={saved?.phone}
-          onAnother={reset}
-        />
+        <ConfirmedStep booking={confirmed} timeZone={business.timeZone} onAnother={reset} />
       ) : services.length === 0 ? (
         <p className="text-muted-foreground">{t.booking.nothingToBook}</p>
       ) : step === 1 ? (

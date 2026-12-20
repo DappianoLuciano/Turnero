@@ -1,8 +1,10 @@
-import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react';
+import { MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSession } from '@/features/auth/use-session';
+import { useBusiness } from '@/features/business/business-api';
 import { errorMessage } from '@/shared/api/problem';
 import { t } from '@/shared/i18n';
+import { whatsAppLink, whatsAppNumber } from '@/shared/lib/whatsapp';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -30,11 +32,13 @@ const toInput = (values: CustomerFormValues) => ({
 export function CustomersPage() {
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
-  const [includeArchived, setIncludeArchived] = useState(false);
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Editing>(null);
 
-  const customers = useCustomers({ search, includeArchived, page });
+  // Archiving is no longer offered: customers archived before are listed too, and saving one restores it.
+  const customers = useCustomers({ search, includeArchived: true, page });
+  const business = useBusiness();
+  const bookingUrl = business.data ? `${window.location.origin}/r/${business.data.slug}` : '';
   const create = useCreateCustomer();
   const update = useUpdateCustomer();
   const remove = useDeleteCustomer();
@@ -58,24 +62,11 @@ export function CustomersPage() {
 
   const submit = (values: CustomerFormValues) => {
     if (editing?.mode === 'edit') {
-      update.mutate(
-        { id: editing.customer.id, ...toInput(values), isArchived: editing.customer.isArchived },
-        { onSuccess: close },
-      );
+      update.mutate({ id: editing.customer.id, ...toInput(values), isArchived: false }, { onSuccess: close });
     } else {
       create.mutate(toInput(values), { onSuccess: close });
     }
   };
-
-  const toggleArchived = (customer: Customer) =>
-    update.mutate({
-      id: customer.id,
-      name: customer.name,
-      phone: customer.phone,
-      email: customer.email,
-      notes: customer.notes,
-      isArchived: !customer.isArchived,
-    });
 
   const data = customers.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
@@ -116,18 +107,6 @@ export function CustomersPage() {
             onChange={(event) => setSearchText(event.target.value)}
           />
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4"
-            checked={includeArchived}
-            onChange={(event) => {
-              setIncludeArchived(event.target.checked);
-              setPage(1);
-            }}
-          />
-          {t.customers.showArchived}
-        </label>
       </div>
 
       {update.isError && !editing && (
@@ -159,11 +138,6 @@ export function CustomersPage() {
             <div className="min-w-0">
               <p className="flex items-center gap-2 font-medium">
                 <span className="truncate">{customer.name}</span>
-                {customer.isArchived && (
-                  <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs">
-                    {t.customers.archived}
-                  </span>
-                )}
               </p>
               {(customer.phone || customer.email) && (
                 <p className="text-muted-foreground truncate text-sm">
@@ -213,19 +187,22 @@ export function CustomersPage() {
                 >
                   <Pencil />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  disabled={update.isPending}
-                  aria-label={
-                    customer.isArchived
-                      ? t.customers.restore(customer.name)
-                      : t.customers.archive(customer.name)
-                  }
-                  onClick={() => toggleArchived(customer)}
-                >
-                  {customer.isArchived ? <ArchiveRestore /> : <Archive />}
-                </Button>
+                {customer.phone && whatsAppNumber(customer.phone) && (
+                  <Button variant="ghost" size="icon" asChild>
+                    <a
+                      href={whatsAppLink(
+                        customer.phone,
+                        t.customers.comeBackMessage(firstName(customer.name), bookingUrl),
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={t.customers.whatsapp(customer.name)}
+                      title={t.customers.whatsapp(customer.name)}
+                    >
+                      <MessageCircle />
+                    </a>
+                  </Button>
+                )}
                 {canDelete && (
                   <Button
                     variant="ghost"
@@ -264,3 +241,5 @@ export function CustomersPage() {
     </section>
   );
 }
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;

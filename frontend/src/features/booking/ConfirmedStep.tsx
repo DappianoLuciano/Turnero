@@ -1,39 +1,37 @@
-import { MessageCircle } from 'lucide-react';
+import { CalendarPlus } from 'lucide-react';
 import { formatMoney } from '@/shared/format/money';
-import { locale, t } from '@/shared/i18n';
-import { whatsAppLink } from '@/shared/lib/whatsapp';
-import { formatMinutes, toLocal } from '@/shared/time/business-time';
+import { t } from '@/shared/i18n';
+import { googleCalendarLink, icsHref, type CalendarEvent } from '@/shared/lib/calendar';
 import { Button } from '@/shared/ui/button';
-import { upperFirst } from '@/shared/ui/calendar';
 import { WhenText } from './WhenText';
 import type { PublicBooking } from './booking-api';
 
 interface Props {
   booking: PublicBooking;
   timeZone: string;
-  /** The phone the customer booked with: the WhatsApp chat opens on it ("message yourself"). */
-  phone?: string | undefined;
   onAnother: () => void;
 }
 
-/** The confirmation as WhatsApp text: "Jueves 10 de diciembre, 10:00", "$ 14.000". */
-function whatsAppText(booking: PublicBooking, timeZone: string) {
-  const local = toLocal(booking.startsAt, timeZone);
-  const noon = new Date(`${local.date}T12:00:00Z`);
-  const format = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(noon);
-  return t.booking.confirmed.whatsappMessage({
-    name: booking.customerName.trim().split(/\s+/)[0] ?? booking.customerName,
-    business: booking.businessName,
-    when: `${upperFirst(format({ weekday: 'long' }))} ${format({ day: 'numeric', month: 'long' })}, ${formatMinutes(local.minutes)}`,
-    what: `${booking.serviceName} · ${booking.professionalName}`,
-    // Plain spaces (Intl uses non-breaking ones) and no cents when there are none.
-    price: formatMoney(booking.price, booking.currency).replace(/\s/g, ' ').replace(/,00$/, ''),
-  });
+const REMINDER_MINUTES = 120;
+
+function calendarEvent(booking: PublicBooking): CalendarEvent {
+  return {
+    id: booking.appointmentId,
+    title: t.booking.confirmed.eventTitle(booking.serviceName, booking.businessName),
+    details: t.booking.confirmed.eventDetails({
+      who: booking.professionalName,
+      // Plain spaces (Intl uses non-breaking ones) and no cents when there are none.
+      price: formatMoney(booking.price, booking.currency).replace(/\s/g, ' ').replace(/,00$/, ''),
+    }),
+    startsAt: booking.startsAt,
+    endsAt: booking.endsAt,
+    reminderMinutes: REMINDER_MINUTES,
+  };
 }
 
 /** The booking as a ticket: double gold frame, dotted leaders between labels and values. */
-export function ConfirmedStep({ booking, timeZone, phone, onAnother }: Props) {
+export function ConfirmedStep({ booking, timeZone, onAnother }: Props) {
+  const event = calendarEvent(booking);
   const rows: [string, React.ReactNode][] = [
     [t.booking.confirmed.when, <WhenText key="when" startsAt={booking.startsAt} timeZone={timeZone} />],
     [t.booking.confirmed.what, booking.serviceName],
@@ -61,12 +59,20 @@ export function ConfirmedStep({ booking, timeZone, phone, onAnother }: Props) {
 
       <div className="flex flex-col gap-2">
         <Button asChild size="lg" className="self-start">
-          <a href={whatsAppLink(phone, whatsAppText(booking, timeZone))} target="_blank" rel="noreferrer">
-            <MessageCircle />
-            {t.booking.confirmed.whatsapp}
+          <a href={icsHref(event)} download="turno.ics">
+            <CalendarPlus />
+            {t.booking.confirmed.calendar}
           </a>
         </Button>
-        <p className="text-muted-foreground text-sm">{t.booking.confirmed.whatsappHint}</p>
+        <p className="text-muted-foreground text-sm">{t.booking.confirmed.calendarHint}</p>
+        <a
+          href={googleCalendarLink(event)}
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary self-start text-sm underline-offset-4 hover:underline"
+        >
+          {t.booking.confirmed.googleCalendar}
+        </a>
       </div>
 
       <p className="text-muted-foreground text-sm">{t.booking.confirmed.payAtPlace}</p>

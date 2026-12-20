@@ -356,20 +356,18 @@ export const esAR = {
     new: 'Nuevo cliente',
     searchLabel: 'Buscar clientes',
     searchPlaceholder: 'Buscar por nombre, teléfono o email',
-    showArchived: 'Mostrar archivados',
     empty: 'Todavía no hay clientes cargados.',
     emptySearch: 'No encontramos clientes con esa búsqueda.',
-    archived: 'Archivado',
     total: (n: number) => (n === 1 ? '1 cliente' : `${n} clientes`),
     pageOf: (page: number, pages: number) => `Página ${page} de ${pages}`,
     previous: 'Anterior',
     next: 'Siguiente',
     edit: (name: string) => `Editar ${name}`,
-    archive: (name: string) => `Archivar ${name}`,
-    restore: (name: string) => `Restaurar ${name}`,
+    whatsapp: (name: string) => `Escribirle a ${name} por WhatsApp`,
+    comeBackMessage: (name: string, link: string) =>
+      `¡Hola ${name}! Hace mucho que no venís 💈 ¿Cuándo agendamos un turno? Reservá acá: ${link}`,
     remove: (name: string) => `Eliminar ${name}`,
-    confirmRemove: (name: string) =>
-      `¿Eliminar “${name}”? No se puede deshacer. Si querés conservar su historial, archivalo.`,
+    confirmRemove: (name: string) => `¿Eliminar “${name}”? No se puede deshacer.`,
     confirmYes: 'Sí, eliminar',
     confirmNo: 'Cancelar',
     removing: 'Eliminando…',
@@ -449,18 +447,12 @@ export const esAR = {
       price: 'Precio',
       payAtPlace: 'El pago se hace en el local.',
       another: 'Reservar otro turno',
-      whatsapp: 'Guardar mi turno en WhatsApp',
-      whatsappHint: 'Se abre WhatsApp con tu turno ya escrito: tocá Enviar y te queda guardado en tu chat.',
-      whatsappMessage: (b: { name: string; business: string; when: string; what: string; price: string }) =>
-        `¡Hola ${b.name}! Tu turno en *${b.business}* quedó confirmado ✂️
-
-` +
-        `📅 ${b.when}
-💈 ${b.what}
-💵 ${b.price}
-
-` +
-        'El pago se hace en el local. ¡Te esperamos!',
+      calendar: 'Agregar a mi calendario',
+      calendarHint: 'Se guarda con un aviso 2 horas antes. En iPhone, abrí el archivo y tocá «Agregar todo».',
+      googleCalendar: 'Usar Google Calendar',
+      eventTitle: (service: string, business: string) => `${service} en ${business}`,
+      eventDetails: (b: { who: string; price: string }) =>
+        `Con ${b.who} · ${b.price}. El pago se hace en el local.`,
     },
     unavailable: 'Ese horario se acaba de ocupar. Elegí otro, por favor.',
   },
@@ -492,7 +484,7 @@ export const esAR = {
         'El profesional tiene turnos u otros registros asociados. Desactivalo en vez de eliminarlo.',
       customer_not_found: 'El cliente ya no existe.',
       customer_has_history:
-        'El cliente tiene turnos u otros registros asociados. Archivalo en vez de eliminarlo.',
+        'El cliente tiene turnos u otros registros asociados, así que no se puede eliminar: su historial queda guardado.',
       appointment_not_payable: 'Este turno está cancelado y no admite cobros.',
       payment_exceeds_balance: 'El monto supera el saldo pendiente del turno.',
       payment_not_found: 'El cobro ya no existe.',

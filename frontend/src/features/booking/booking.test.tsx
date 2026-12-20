@@ -189,19 +189,16 @@ describe('public booking site', () => {
     // 13:00Z is 10:00 in the business's zone, written as day/month/year.
     expect(screen.getByText(/07\/01\/2030 · 10:00/)).toBeInTheDocument();
     expect(screen.getByText(t.booking.confirmed.payAtPlace)).toBeInTheDocument();
-    // WhatsApp opens on the customer's own chat with the confirmation written.
-    const whatsapp = screen.getByRole('link', { name: t.booking.confirmed.whatsapp });
-    const href = new URL(whatsapp.getAttribute('href') ?? '');
-    expect(href.origin + href.pathname).toBe('https://wa.me/5491155551234');
-    expect(href.searchParams.get('text')).toBe(
-      t.booking.confirmed.whatsappMessage({
-        name: 'Ana',
-        business: business.name,
-        when: 'Lunes 7 de enero, 10:00',
-        what: 'Corte · Lucas',
-        price: '$ 8.500',
-      }),
+    // The booking can be added to the phone's calendar (.ics) or to Google Calendar, with the same times.
+    const ics = decodeURIComponent(
+      screen.getByRole('link', { name: t.booking.confirmed.calendar }).getAttribute('href') ?? '',
     );
+    expect(ics).toContain('DTSTART:20300107T130000Z');
+    expect(ics).toContain(`SUMMARY:Corte en ${business.name}`);
+    const google = new URL(
+      screen.getByRole('link', { name: t.booking.confirmed.googleCalendar }).getAttribute('href') ?? '',
+    );
+    expect(google.searchParams.get('dates')).toMatch(/^20300107T130000Z\//);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
       name: 'Ana Pérez',
       phone: '11 5555-1234',
@@ -295,6 +292,32 @@ describe('public booking site', () => {
     expect(await screen.findByText(t.booking.unavailable)).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: t.booking.steps.time })).toBeInTheDocument();
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it('starts on the first day with free times when today is closed', async () => {
+    const today = todayIn(business.timeZone);
+    const [year, month, day] = today.split('-').map(Number) as [number, number, number];
+    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+    server.use(
+      http.get(`${API}/api/public/demo/catalog`, () =>
+        HttpResponse.json({ business, services: [beard], professionals: [lucas] }),
+      ),
+      http.get(`${API}/api/public/demo/availability`, ({ request }) => {
+        const date = new URL(request.url).searchParams.get('date') ?? '';
+        return date === today
+          ? HttpResponse.json({ date, isClosed: true, slots: [] })
+          : HttpResponse.json({ date, isClosed: false, slots: [tenAm] });
+      }),
+    );
+    renderApp('/r/demo');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Barba/ }));
+
+    expect(
+      await screen.findByRole('button', { name: t.booking.time.slotLabel('10:00') }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { pressed: true })).toHaveAttribute('data-day', tomorrow);
+    expect(screen.queryByText(t.booking.time.closed)).not.toBeInTheDocument();
   });
 
   it('shows a message when the chosen day has no times, and when it is closed', async () => {

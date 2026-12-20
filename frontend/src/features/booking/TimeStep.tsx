@@ -34,8 +34,19 @@ interface Props {
 export function TimeStep({ slug, timeZone, service, professionalIds, onPick }: Props) {
   const today = todayIn(timeZone);
   const [date, setDate] = useState(today);
+  // Until the customer picks a day, start on the first day of the strip with free times (not a closed Sunday).
+  const [picked, setPicked] = useState(false);
+  const pick = (day: string) => {
+    setPicked(true);
+    setDate(day);
+  };
   const days = Array.from({ length: DAYS_SHOWN }, (_, i) => addDays(today, i));
   const { isPending, error, slots, isClosed } = useDaySlots(slug, professionalIds, service.id, date);
+  const lastDay = days[days.length - 1] ?? today;
+  const skipping = !picked && !isPending && error == null && slots.length === 0 && date < lastDay;
+
+  // Adjusting state while rendering (React's pattern for derived state): no effect, no extra paint.
+  if (skipping) setDate(addDays(date, 1));
   const [calendarOpen, setCalendarOpen] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
   const inStrip = days.includes(date);
@@ -64,7 +75,7 @@ export function TimeStep({ slug, timeZone, service, professionalIds, onPick }: P
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'hover:border-primary/60 bg-transparent'
             }`}
-            onClick={() => setDate(day)}
+            onClick={() => pick(day)}
           >
             <span
               className={`text-[0.65rem] tracking-[0.2em] uppercase ${day === date ? '' : 'text-muted-foreground'}`}
@@ -111,7 +122,7 @@ export function TimeStep({ slug, timeZone, service, professionalIds, onPick }: P
                 min={today}
                 max={addDays(today, MAX_DAYS_AHEAD)}
                 onChange={(next) => {
-                  setDate(next);
+                  pick(next);
                   setCalendarOpen(false);
                 }}
               />
@@ -120,16 +131,16 @@ export function TimeStep({ slug, timeZone, service, professionalIds, onPick }: P
         </Popover.Root>
       </div>
 
-      {isPending && <p className="text-muted-foreground text-sm">{t.booking.time.loading}</p>}
+      {(isPending || skipping) && <p className="text-muted-foreground text-sm">{t.booking.time.loading}</p>}
       {error != null && (
         <p role="alert" className="text-destructive text-sm">
           {errorMessage(error)}
         </p>
       )}
-      {!isPending && error == null && isClosed && (
+      {!isPending && !skipping && error == null && isClosed && (
         <p className="text-muted-foreground text-sm">{t.booking.time.closed}</p>
       )}
-      {!isPending && error == null && !isClosed && slots.length === 0 && (
+      {!isPending && !skipping && error == null && !isClosed && slots.length === 0 && (
         <p className="text-muted-foreground text-sm">{t.booking.time.none}</p>
       )}
 
