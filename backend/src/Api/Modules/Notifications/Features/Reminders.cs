@@ -20,9 +20,6 @@ public sealed class RemindersOptions
 
     /// <summary>How often due reminders are looked for.</summary>
     public int IntervalMinutes { get; set; } = 5;
-
-    /// <summary>Public site (e.g. https://turnero-demo.vercel.app): reminders link to "cancel or change". Empty: no link.</summary>
-    public string PublicUrl { get; set; } = string.Empty;
 }
 
 /// <summary>One reminder, ready to go.</summary>
@@ -99,7 +96,7 @@ internal sealed class WhatsAppReminderSender(
 internal sealed class ReminderRunner(
     IBusinessRegistry registry, TenantScope scope, IBusinessDirectory businesses, IAppointmentReminders reminders,
     ICustomerDirectory customers, IServiceCatalog catalog, IProfessionalDirectory professionals, SignedLinks links,
-    IReminderSender sender, IOptionsMonitor<RemindersOptions> options, ILogger<ReminderRunner> logger)
+    IReminderSender sender, ILogger<ReminderRunner> logger)
 {
     public async Task<int> RunOnceAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -133,7 +130,6 @@ internal sealed class ReminderRunner(
         var professionalNames = (await professionals.GetByIdsAsync(
                 [.. due.Select(d => d.ProfessionalId).Distinct()], cancellationToken))
             .ToDictionary(p => p.Id, p => p.Name);
-        var publicUrl = options.CurrentValue.PublicUrl.TrimEnd('/');
 
         foreach (var reminder in due)
         {
@@ -142,8 +138,7 @@ internal sealed class ReminderRunner(
                 var message = new ReminderMessage(reminder.Kind, customer.Name, business.Name,
                     serviceNames.GetValueOrDefault(reminder.ServiceId, string.Empty),
                     professionalNames.GetValueOrDefault(reminder.ProfessionalId, string.Empty),
-                    reminder.StartsAt, business.TimeZone,
-                    publicUrl.Length > 0 ? publicUrl + links.ManageBookingPath(business.Slug, reminder.AppointmentId) : null);
+                    reminder.StartsAt, business.TimeZone, links.ManageBookingUrl(business.Slug, reminder.AppointmentId));
                 try
                 {
                     await sender.SendAsync(phone, message, cancellationToken);

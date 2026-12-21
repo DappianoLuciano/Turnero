@@ -33,7 +33,10 @@ solo se leen dentro de un tenant (ADR 0003) y el cliente no tiene cuenta.
 
 - **Link firmado, sin guardar nada**: `/r/{slug}/turno/{id}?t={token}`, con `token = HMAC-SHA256(Jwt:SigningKey,
   "manage-booking:" + id)` truncado a 16 bytes en base64url (`SignedLinks`). Se devuelve al reservar y va en los
-  recordatorios.
+  recordatorios y en el evento de calendario. El link completo usa `PublicSite:Url` (la web pública).
+- El evento de calendario (`.ics`) lo sirve la API (`GET /api/public/{slug}/appointments/{id}/calendar.ics?token=`)
+  con `Content-Type: text/calendar`: Safari en iPhone no abre un `.ics` armado en el navegador (`data:`), pero sí uno
+  servido así, y ofrece agregarlo al calendario.
 - Con el link, la web pública puede ver ese turno y cancelarlo hasta 2 horas antes (`BookingRules.CancelHoursBefore`).
   "Cambiar" es reservar de nuevo y cancelar el anterior. Un token inválido da `404`, igual que un turno que no existe.
 - Rotar `Jwt:SigningKey` invalida todos los links (y las sesiones). Se acepta: los links viven lo que dura un turno.

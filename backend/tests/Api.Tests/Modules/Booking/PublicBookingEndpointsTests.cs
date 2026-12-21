@@ -334,6 +334,34 @@ public sealed class PublicBookingEndpointsTests(PostgresFixture db) : IAsyncLife
         (await BookAsync(_t.A.Slug, At(10), "Beto", "1155550001")).StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
+    [Fact]
+    public async Task The_booking_link_serves_a_calendar_event_the_iphone_can_add()
+    {
+        var booked = await (await BookAsync(_t.A.Slug, At(10), "Ana", "1155550000"))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var id = booked.GetProperty("appointmentId").GetGuid();
+        var token = booked.GetProperty("manageToken").GetString()!;
+
+        var response = await SendAsync(HttpMethod.Get,
+            $"/api/public/{_t.A.Slug}/appointments/{id}/calendar.ics?token={token}", null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.ShouldBe("text/calendar");
+        var ics = await response.Content.ReadAsStringAsync(Ct);
+        ics.ShouldStartWith("BEGIN:VCALENDAR\r\n");
+        ics.ShouldContain($"DTSTART:{At(10).UtcDateTime:yyyyMMdd'T'HHmmss'Z'}");
+        ics.ShouldContain("SUMMARY:Corte en ");
+        ics.ShouldContain("TRIGGER:-PT120M");
+        // The link to change or cancel, folded at 75 bytes as RFC 5545 asks.
+        ics.Replace("\r\n ", string.Empty, StringComparison.Ordinal)
+            .ShouldContain($"https://turnero.test/r/{_t.A.Slug}/turno/{id}?t={token}");
+        ics.Split("\r\n").ShouldAllBe(line => System.Text.Encoding.UTF8.GetByteCount(line) <= 75);
+
+        (await SendAsync(HttpMethod.Get,
+                $"/api/public/{_t.A.Slug}/appointments/{id}/calendar.ics?token=AAAAAAAAAAAAAAAAAAAAAA", null))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     private Task<HttpResponseMessage> AvailabilityAsync(string slug, Guid professional, Guid service, DateOnly date) =>
         SendAsync(HttpMethod.Get,
             $"/api/public/{slug}/availability?professionalId={professional}&serviceId={service}&date={date:yyyy-MM-dd}", null);

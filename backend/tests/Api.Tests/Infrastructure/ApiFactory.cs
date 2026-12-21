@@ -22,7 +22,7 @@ public sealed class ApiFactory(PostgresFixture db) : WebApplicationFactory<Progr
             ["Jwt:Audience"] = "test-audience",
             // Reminder passes are run explicitly by the tests (ReminderRunnerTests), never on a timer.
             ["Reminders:Enabled"] = "false",
-            ["Reminders:PublicUrl"] = "https://turnero.test",
+            ["PublicSite:Url"] = "https://turnero.test",
         }));
     }
 

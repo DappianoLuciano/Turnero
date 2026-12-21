@@ -17,6 +17,7 @@ internal static class BookingModule
         GetPublicAvailability.Map(groups.Public);
         CreatePublicBooking.Map(groups.Public);
         GetManagedBooking.Map(groups.Public);
+        GetManagedBookingCalendar.Map(groups.Public);
         CancelManagedBooking.Map(groups.Public);
     }
 }

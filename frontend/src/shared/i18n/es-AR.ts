@@ -503,9 +503,10 @@ export const esAR = {
       price: 'Precio',
       payAtPlace: 'El pago se hace en el local.',
       another: 'Reservar otro turno',
-      calendar: 'Agregar a mi calendario',
-      calendarHint: 'Se guarda con un aviso 2 horas antes. En iPhone, abrí el archivo y tocá «Agregar todo».',
-      googleCalendar: 'Usar Google Calendar',
+      calendarTitle: 'Guardalo en tu calendario',
+      calendar: 'Agregar al calendario del celular',
+      calendarHint: 'Se guarda con un aviso 2 horas antes. En iPhone, tocá «Agregar todo».',
+      googleCalendar: 'Agregar a Google Calendar',
       eventTitle: (service: string, business: string) => `${service} en ${business}`,
       eventDetails: (b: { who: string; price: string }) =>
         `Con ${b.who} · ${b.price}. El pago se hace en el local.`,

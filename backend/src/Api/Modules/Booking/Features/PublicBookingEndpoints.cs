@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using Api.Modules.Appointments.Contracts;
 using Api.Modules.Businesses.Contracts;
 using Api.Modules.Customers.Contracts;
@@ -248,6 +250,148 @@ internal static class GetManagedBooking
             professional?.Name ?? string.Empty, customer?.Name ?? string.Empty, appointment.StartsAt, appointment.EndsAt,
             appointment.Price, appointment.Currency, appointment.Status,
             ManagedBooking.CanCancel(appointment, clock.GetUtcNow())));
+    }
+}
+
+/// <summary>
+/// GET /api/public/{slug}/appointments/{id}/calendar.ics?token=: the booking as an iCalendar event, with a reminder two
+/// hours before and the link to change or cancel it. Served (not built in the browser) because Safari on iPhone only
+/// offers "add to calendar" for a <c>text/calendar</c> response (ADR 0016).
+/// </summary>
+internal static class GetManagedBookingCalendar
+{
+    private const int ReminderMinutes = 120;
+    private static readonly CultureInfo SpanishAr = CultureInfo.GetCultureInfo("es-AR");
+
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapGet("/appointments/{id:guid}/calendar.ics", HandleAsync)
+            .WithName("GetManagedBookingCalendar")
+            .WithTags("PublicBooking")
+            .Produces(StatusCodes.Status200OK, contentType: "text/calendar")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+    private static async Task<IResult> HandleAsync(
+        [FromRoute] string slug, Guid id, string? token, HttpContext http, SignedLinks links,
+        IAppointmentSelfService appointments, IBusinessDirectory businesses, IServiceCatalog catalog,
+        IProfessionalDirectory professionals, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var appointment = await ManagedBooking.FindAsync(id, token, links, appointments, cancellationToken);
+        var business = await businesses.GetCurrentAsync(cancellationToken)
+            ?? throw AppException.NotFound("business_not_found", "Business not found.");
+        var service = (await catalog.GetByIdsAsync([appointment.ServiceId], cancellationToken)).SingleOrDefault();
+        var professional = (await professionals.GetByIdsAsync([appointment.ProfessionalId], cancellationToken))
+            .SingleOrDefault();
+
+        var price = appointment.Price % 1 == 0
+            ? appointment.Price.ToString("N0", SpanishAr)
+            : appointment.Price.ToString("N2", SpanishAr);
+        var details = $"Con {professional?.Name} · $ {price}. El pago se hace en el local.";
+        if (links.ManageBookingUrl(business.Slug, appointment.Id) is { } manage)
+        {
+            details += $"\n\nPara cancelar o cambiar el turno: {manage}";
+        }
+
+        var ics = ICalendar.Event(
+            uid: $"{appointment.Id}@turnero",
+            title: $"{service?.Name} en {business.Name}",
+            details: details,
+            location: business.Address,
+            startsAt: appointment.StartsAt,
+            endsAt: appointment.EndsAt,
+            now: clock.GetUtcNow(),
+            reminderMinutes: ReminderMinutes,
+            cancelled: appointment.Status == "Cancelled");
+
+        _ = slug;
+        http.Response.Headers.ContentDisposition = "inline; filename=\"turno.ics\"";
+        http.Response.Headers.CacheControl = "no-store";
+        return Results.Bytes(Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8");
+    }
+}
+
+/// <summary>Minimal RFC 5545 writer: one event, times in UTC (every calendar shows them in its own zone).</summary>
+internal static class ICalendar
+{
+    public static string Event(
+        string uid, string title, string details, string? location, DateTimeOffset startsAt, DateTimeOffset endsAt,
+        DateTimeOffset now, int reminderMinutes, bool cancelled)
+    {
+        var lines = new List<string>
+        {
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//Turnero//Reservas//ES",
+            "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH",
+            "BEGIN:VEVENT",
+            $"UID:{uid}",
+            $"DTSTAMP:{Stamp(now)}",
+            $"DTSTART:{Stamp(startsAt)}",
+            $"DTEND:{Stamp(endsAt)}",
+            $"SUMMARY:{Text(title)}",
+            $"DESCRIPTION:{Text(details)}",
+        };
+        if (!string.IsNullOrWhiteSpace(location))
+        {
+            lines.Add($"LOCATION:{Text(location)}");
+        }
+
+        if (cancelled)
+        {
+            lines.Add("STATUS:CANCELLED");
+        }
+        else
+        {
+            lines.AddRange(
+            [
+                "BEGIN:VALARM",
+                "ACTION:DISPLAY",
+                $"DESCRIPTION:{Text(title)}",
+                $"TRIGGER:-PT{reminderMinutes}M",
+                "END:VALARM",
+            ]);
+        }
+
+        lines.AddRange(["END:VEVENT", "END:VCALENDAR"]);
+        return string.Join("\r\n", lines.Select(Fold)) + "\r\n";
+    }
+
+    private static string Stamp(DateTimeOffset instant) =>
+        instant.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>Backslash, semicolon and comma escaped; line breaks written as \n.</summary>
+    private static string Text(string value) =>
+        value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace(";", "\\;", StringComparison.Ordinal)
+            .Replace(",", "\\,", StringComparison.Ordinal)
+            .Replace("\r\n", "\\n", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal);
+
+    /// <summary>Lines longer than 75 bytes continue on the next line, starting with a space.</summary>
+    private static string Fold(string line)
+    {
+        var bytes = Encoding.UTF8.GetByteCount(line);
+        if (bytes <= 75)
+        {
+            return line;
+        }
+
+        var builder = new StringBuilder();
+        var count = 0;
+        foreach (var rune in line.EnumerateRunes())
+        {
+            var size = rune.Utf8SequenceLength;
+            if (count + size > (builder.Length == 0 ? 75 : 74) && count > 0)
+            {
+                builder.Append("\r\n ");
+                count = 0;
+            }
+
+            builder.Append(rune.ToString());
+            count += size;
+        }
+
+        return builder.ToString();
     }
 }
 

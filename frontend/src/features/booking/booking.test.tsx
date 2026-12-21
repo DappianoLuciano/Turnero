@@ -190,12 +190,11 @@ describe('public booking site', () => {
     // 13:00Z is 10:00 in the business's zone, written as day/month/year.
     expect(screen.getByText(/07\/01\/2030 · 10:00/)).toBeInTheDocument();
     expect(screen.getByText(t.booking.confirmed.payAtPlace)).toBeInTheDocument();
-    // The booking can be added to the phone's calendar (.ics) or to Google Calendar, with the same times.
-    const ics = decodeURIComponent(
-      screen.getByRole('link', { name: t.booking.confirmed.calendar }).getAttribute('href') ?? '',
+    // The booking can be added to the phone's calendar (an .ics served by the API) or to Google Calendar.
+    expect(screen.getByRole('link', { name: t.booking.confirmed.calendar })).toHaveAttribute(
+      'href',
+      '/api/public/demo/appointments/a1/calendar.ics?token=tok-a1',
     );
-    expect(ics).toContain('DTSTART:20300107T130000Z');
-    expect(ics).toContain(`SUMMARY:Corte en ${business.name}`);
     const google = new URL(
       screen.getByRole('link', { name: t.booking.confirmed.googleCalendar }).getAttribute('href') ?? '',
     );

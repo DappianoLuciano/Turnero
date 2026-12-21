@@ -146,16 +146,20 @@ describe('the customer manages their booking from the link', () => {
     expect(await screen.findByText(t.booking.confirmed.replaced)).toBeInTheDocument();
     expect(booked).toMatchObject({ serviceId: cut.id, professionalId: lucas.id, startsAt: newSlot.startsAt });
     expect(calls.cancelled).toEqual([{ token: 'sig' }]);
-    // The new booking has its own link, and the calendar event carries it and the address.
+    // The new booking has its own link, and the calendar events carry it and the address.
     expect(screen.getByRole('link', { name: t.booking.confirmed.manage })).toHaveAttribute(
       'href',
       '/r/demo/turno/new?t=sig-new',
     );
-    const ics = decodeURIComponent(
-      screen.getByRole('link', { name: t.booking.confirmed.calendar }).getAttribute('href') ?? '',
+    expect(screen.getByRole('link', { name: t.booking.confirmed.calendar })).toHaveAttribute(
+      'href',
+      '/api/public/demo/appointments/new/calendar.ics?token=sig-new',
     );
-    expect(ics).toContain('LOCATION:Av. Siempre Viva 742');
-    expect(ics).toContain('/r/demo/turno/new?t=sig-new');
+    const google = new URL(
+      screen.getByRole('link', { name: t.booking.confirmed.googleCalendar }).getAttribute('href') ?? '',
+    );
+    expect(google.searchParams.get('location')).toBe('Av. Siempre Viva 742');
+    expect(google.searchParams.get('details')).toContain('/r/demo/turno/new?t=sig-new');
   });
 
   it('the booking page lists the upcoming bookings of this device, without the link', async () => {

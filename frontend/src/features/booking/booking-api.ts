@@ -52,6 +52,10 @@ export type ManagedBooking = Omit<Schemas['PublicManagedBookingResponse'], 'pric
 export const managePath = (slug: string, appointmentId: string, token: string) =>
   `/r/${slug}/turno/${appointmentId}?t=${encodeURIComponent(token)}`;
 
+/** The booking as an .ics file, served by the API (same origin). */
+export const calendarFilePath = (slug: string, appointmentId: string, token: string) =>
+  `/api/public/${slug}/appointments/${appointmentId}/calendar.ics?token=${encodeURIComponent(token)}`;
+
 export interface BookingRequest {
   professionalId: string;
   serviceId: string;

@@ -2119,6 +2119,55 @@
         }
       }
     },
+    "/api/public/{slug}/appointments/{id}/calendar.ics": {
+      "get": {
+        "tags": [
+          "PublicBooking"
+        ],
+        "operationId": "GetManagedBookingCalendar",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/public/{slug}/appointments/{id}/cancel": {
       "post": {
         "tags": [

@@ -6,6 +6,7 @@ import { formatMoney } from '@/shared/format/money';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { Shell } from './BookingShell';
+import { AddToCalendar } from './AddToCalendar';
 import { BusinessContact } from './BusinessContact';
 import { WhenText } from './WhenText';
 import { useCancelManagedBooking, useManagedBooking, usePublicCatalog } from './booking-api';
@@ -141,6 +142,10 @@ export function ManageBookingPage() {
         )}
 
         {scheduled && !b.canCancel && <p className="text-sm">{m.tooLate}</p>}
+
+        {scheduled && !cancel.isSuccess && (
+          <AddToCalendar slug={slug} token={token} booking={b} address={business.address} />
+        )}
 
         {!scheduled && (
           <Button asChild variant="outline" className="self-start">

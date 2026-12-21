@@ -1,9 +1,9 @@
-import { CalendarClock, CalendarPlus } from 'lucide-react';
+import { CalendarClock } from 'lucide-react';
 import { Link } from 'react-router';
 import { formatMoney } from '@/shared/format/money';
 import { t } from '@/shared/i18n';
-import { googleCalendarLink, icsHref, type CalendarEvent } from '@/shared/lib/calendar';
 import { Button } from '@/shared/ui/button';
+import { AddToCalendar } from './AddToCalendar';
 import { BusinessContact } from './BusinessContact';
 import { WhenText } from './WhenText';
 import { managePath, type PublicBooking, type PublicCatalog } from './booking-api';
@@ -17,29 +17,10 @@ interface Props {
   onAnother: () => void;
 }
 
-const REMINDER_MINUTES = 120;
-
-function calendarEvent(booking: PublicBooking, address: string | null, manageUrl: string): CalendarEvent {
-  return {
-    id: booking.appointmentId,
-    title: t.booking.confirmed.eventTitle(booking.serviceName, booking.businessName),
-    details: `${t.booking.confirmed.eventDetails({
-      who: booking.professionalName,
-      // Plain spaces (Intl uses non-breaking ones) and no cents when there are none.
-      price: formatMoney(booking.price, booking.currency).replace(/\s/g, ' ').replace(/,00$/, ''),
-    })}\n\n${t.booking.confirmed.eventManage(manageUrl)}`,
-    startsAt: booking.startsAt,
-    endsAt: booking.endsAt,
-    location: address,
-    reminderMinutes: REMINDER_MINUTES,
-  };
-}
-
 /** The booking as a ticket: double gold frame, dotted leaders between labels and values. */
 export function ConfirmedStep({ slug, booking, business, replaced, onAnother }: Props) {
   const timeZone = business.timeZone;
   const manage = managePath(slug, booking.appointmentId, booking.manageToken);
-  const event = calendarEvent(booking, business.address, `${window.location.origin}${manage}`);
   const rows: [string, React.ReactNode][] = [
     [t.booking.confirmed.when, <WhenText key="when" startsAt={booking.startsAt} timeZone={timeZone} />],
     [t.booking.confirmed.what, booking.serviceName],
@@ -74,23 +55,7 @@ export function ConfirmedStep({ slug, booking, business, replaced, onAnother }: 
         </p>
       )}
 
-      <div className="flex flex-col gap-2">
-        <Button asChild size="lg" className="self-start">
-          <a href={icsHref(event)} download="turno.ics">
-            <CalendarPlus />
-            {t.booking.confirmed.calendar}
-          </a>
-        </Button>
-        <p className="text-muted-foreground text-sm">{t.booking.confirmed.calendarHint}</p>
-        <a
-          href={googleCalendarLink(event)}
-          target="_blank"
-          rel="noreferrer"
-          className="text-primary self-start text-sm underline-offset-4 hover:underline"
-        >
-          {t.booking.confirmed.googleCalendar}
-        </a>
-      </div>
+      <AddToCalendar slug={slug} token={booking.manageToken} booking={booking} address={business.address} />
 
       <div className="flex flex-col gap-2">
         <Button asChild variant="outline" className="self-start">

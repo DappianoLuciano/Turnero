@@ -4,12 +4,21 @@ using Microsoft.Extensions.Options;
 
 namespace Api.Shared.Auth;
 
+/// <summary>Section <c>PublicSite</c>: where the public web (booking site) lives, for links sent outside it.</summary>
+public sealed class PublicSiteOptions
+{
+    public const string Section = "PublicSite";
+
+    /// <summary>For example https://turnero-demo.vercel.app. Empty: links are not made absolute (none are sent).</summary>
+    public string Url { get; set; } = string.Empty;
+}
+
 /// <summary>
 /// Unguessable tokens for links sent to people without an account (manage my booking). The token is an HMAC of the
 /// purpose and the id with the JWT signing key, so nothing is stored and any link can be rebuilt (reminders).
 /// Rotating <c>Jwt:SigningKey</c> invalidates every link.
 /// </summary>
-public sealed class SignedLinks(IOptions<JwtOptions> options)
+public sealed class SignedLinks(IOptions<JwtOptions> options, IOptionsMonitor<PublicSiteOptions> site)
 {
     /// <summary>Purpose of the "manage my booking" link: /r/{slug}/turno/{id}?t={token}.</summary>
     public const string ManageBooking = "manage-booking";
@@ -19,6 +28,13 @@ public sealed class SignedLinks(IOptions<JwtOptions> options)
     /// <summary>Path of the page where a customer sees, cancels or changes their booking (frontend route).</summary>
     public string ManageBookingPath(string slug, Guid appointmentId) =>
         $"/r/{slug}/turno/{appointmentId}?t={Sign(ManageBooking, appointmentId)}";
+
+    /// <summary>The same page as a full link (reminders, calendar events), or null without <c>PublicSite:Url</c>.</summary>
+    public string? ManageBookingUrl(string slug, Guid appointmentId)
+    {
+        var root = site.CurrentValue.Url.TrimEnd('/');
+        return root.Length == 0 ? null : root + ManageBookingPath(slug, appointmentId);
+    }
 
     public string Sign(string purpose, Guid id) => Base64Url(Mac(purpose, id));
 
