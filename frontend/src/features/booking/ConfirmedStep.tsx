@@ -1,10 +1,11 @@
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { formatMoney } from '@/shared/format/money';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { AddToCalendar } from './AddToCalendar';
 import { BusinessContact } from './BusinessContact';
+import { bigButton } from './big-button';
 import { WhenText } from './WhenText';
 import { managePath, type PublicBooking, type PublicCatalog } from './booking-api';
 
@@ -58,9 +59,9 @@ export function ConfirmedStep({ slug, booking, business, replaced, onAnother }: 
       <AddToCalendar slug={slug} token={booking.manageToken} booking={booking} address={business.address} />
 
       <div className="flex flex-col gap-2">
-        <Button asChild variant="outline" className="self-start">
+        <Button asChild size="lg" variant="outline" className={bigButton}>
           <Link to={manage}>
-            <CalendarClock />
+            <CalendarClock className="size-5" />
             {t.booking.confirmed.manage}
           </Link>
         </Button>
@@ -68,7 +69,8 @@ export function ConfirmedStep({ slug, booking, business, replaced, onAnother }: 
       </div>
 
       <p className="text-muted-foreground text-sm">{t.booking.confirmed.payAtPlace}</p>
-      <Button variant="ghost" className="self-start" onClick={onAnother}>
+      <Button size="lg" variant="outline" className={bigButton} onClick={onAnother}>
+        <Plus className="size-5" />
         {t.booking.confirmed.another}
       </Button>
 

@@ -3,6 +3,7 @@ import { formatMoney } from '@/shared/format/money';
 import { t } from '@/shared/i18n';
 import { googleCalendarLink } from '@/shared/lib/calendar';
 import { Button } from '@/shared/ui/button';
+import { bigButton } from './big-button';
 import { calendarFilePath, managePath } from './booking-api';
 
 interface Booking {
@@ -44,13 +45,13 @@ export function AddToCalendar({ slug, token, booking, address }: Props) {
   return (
     <section aria-label={t.booking.confirmed.calendarTitle} className="flex flex-col gap-3">
       <span className="eyebrow">{t.booking.confirmed.calendarTitle}</span>
-      <Button asChild size="lg" className="h-12 w-full sm:w-auto sm:self-start">
+      <Button asChild size="lg" className={bigButton}>
         <a href={calendarFilePath(slug, booking.appointmentId, token)}>
           <CalendarPlus className="size-5" />
           {t.booking.confirmed.calendar}
         </a>
       </Button>
-      <Button asChild size="lg" variant="outline" className="h-12 w-full sm:w-auto sm:self-start">
+      <Button asChild size="lg" variant="outline" className={bigButton}>
         <a href={google} target="_blank" rel="noreferrer">
           <CalendarDays className="size-5" />
           {t.booking.confirmed.googleCalendar}

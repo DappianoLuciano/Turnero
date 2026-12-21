@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/button';
 import { Shell } from './BookingShell';
 import { AddToCalendar } from './AddToCalendar';
 import { BusinessContact } from './BusinessContact';
+import { bigButton } from './big-button';
 import { WhenText } from './WhenText';
 import { useCancelManagedBooking, useManagedBooking, usePublicCatalog } from './booking-api';
 import { removeSavedBooking, saveBooking } from './saved-bookings';
@@ -52,7 +53,7 @@ export function ManageBookingPage() {
           {notFound ? m.notFound : errorMessage(error)}
         </p>
         {catalog.data && (
-          <Button asChild variant="outline" className="self-start">
+          <Button asChild size="lg" variant="outline" className={bigButton}>
             <Link to={`/r/${slug}`}>{m.bookAgain}</Link>
           </Button>
         )}
@@ -100,22 +101,23 @@ export function ManageBookingPage() {
 
         {b.canCancel && !confirming && (
           <div className="flex flex-col gap-3">
-            <Button asChild size="lg" className="self-start">
+            <Button asChild size="lg" className={bigButton}>
               <Link to={`/r/${slug}?cambiar=${b.appointmentId}&t=${encodeURIComponent(token)}`}>
-                <CalendarClock />
+                <CalendarClock className="size-5" />
                 {m.change}
               </Link>
             </Button>
             <p className="text-muted-foreground text-sm">{m.changeHint}</p>
             <Button
+              size="lg"
               variant="outline"
-              className="self-start"
+              className={bigButton}
               onClick={() => {
                 cancel.reset();
                 setConfirming(true);
               }}
             >
-              <X />
+              <X className="size-5" />
               {m.cancel}
             </Button>
           </div>
@@ -124,9 +126,11 @@ export function ManageBookingPage() {
         {b.canCancel && confirming && (
           <div role="group" aria-label={m.confirmCancel} className="flex flex-col gap-3">
             <p className="text-sm">{m.confirmCancel}</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <Button
+                size="lg"
                 variant="destructive"
+                className={bigButton}
                 disabled={cancel.isPending}
                 onClick={() =>
                   cancel.mutate({ id: b.appointmentId, token }, { onSettled: () => setConfirming(false) })
@@ -134,7 +138,13 @@ export function ManageBookingPage() {
               >
                 {cancel.isPending ? m.cancelling : m.confirmYes}
               </Button>
-              <Button variant="outline" disabled={cancel.isPending} onClick={() => setConfirming(false)}>
+              <Button
+                size="lg"
+                variant="outline"
+                className={bigButton}
+                disabled={cancel.isPending}
+                onClick={() => setConfirming(false)}
+              >
                 {m.confirmNo}
               </Button>
             </div>
@@ -148,7 +158,7 @@ export function ManageBookingPage() {
         )}
 
         {!scheduled && (
-          <Button asChild variant="outline" className="self-start">
+          <Button asChild size="lg" variant="outline" className={bigButton}>
             <Link to={`/r/${slug}`}>{m.bookAgain}</Link>
           </Button>
         )}
