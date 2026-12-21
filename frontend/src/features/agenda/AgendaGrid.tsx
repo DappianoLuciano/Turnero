@@ -3,18 +3,16 @@ import { t } from '@/shared/i18n';
 import { formatMinutes, toLocal } from '@/shared/time/business-time';
 import { offHoursRanges, type DayAvailability } from '@/features/schedules/availability';
 import type { Appointment } from './agenda-api';
+import { layOutLanes, type Placed } from './agenda-lanes';
 
-const HOUR_PX = 64;
+/** Tall enough for a 30-minute appointment to show its two lines (name, time and service) on a phone. */
+const HOUR_PX = 120;
+/** Below this height a block shows a single line. */
+const TWO_LINES_PX = 44;
 const SLOT_MINUTES = 30;
 const MIN_START_HOUR = 8;
 const MIN_END_HOUR = 21;
 const MINUTES_PER_DAY = 24 * 60;
-
-interface Placed {
-  appointment: Appointment;
-  start: number;
-  end: number;
-}
 
 const blockStyle: Record<Appointment['status'], string> = {
   Scheduled: 'bg-primary/10 border-primary text-foreground',
@@ -131,24 +129,41 @@ export function AgendaGrid({
                     onClick={() => onSlotClick(professional.id, minutes)}
                   />
                 ))}
-                {placed
-                  .filter((p) => p.appointment.professionalId === professional.id)
-                  .map(({ appointment, start, end }) => (
-                    <button
-                      key={appointment.id}
-                      type="button"
-                      aria-label={t.agenda.appointmentLabel(appointment.customerName, formatMinutes(start))}
-                      aria-pressed={appointment.id === selectedId}
-                      className={`absolute inset-x-1 z-10 overflow-hidden rounded-md border-l-4 px-2 py-1 text-left text-xs shadow-sm ${blockStyle[appointment.status]} ${appointment.id === selectedId ? 'ring-ring ring-2' : ''}`}
-                      style={{ top: px(start), height: Math.max(((end - start) / 60) * HOUR_PX - 2, 24) }}
-                      onClick={() => onSelect(appointment)}
-                    >
-                      <span className="block truncate font-medium">{appointment.customerName}</span>
-                      <span className="block truncate">
-                        {formatMinutes(start)} · {appointment.serviceName}
-                      </span>
-                    </button>
-                  ))}
+                {layOutLanes(placed.filter((p) => p.appointment.professionalId === professional.id)).map(
+                  ({ appointment, start, end, lane, lanes }) => {
+                    const blockHeight = Math.max(((end - start) / 60) * HOUR_PX - 2, 26);
+                    return (
+                      <button
+                        key={appointment.id}
+                        type="button"
+                        aria-label={t.agenda.appointmentLabel(appointment.customerName, formatMinutes(start))}
+                        aria-pressed={appointment.id === selectedId}
+                        className={`absolute z-10 flex flex-col justify-center overflow-hidden rounded-md border-l-4 px-2 py-1 text-left text-xs leading-tight shadow-sm ${blockStyle[appointment.status]} ${appointment.id === selectedId ? 'ring-ring ring-2' : ''}`}
+                        style={{
+                          top: px(start),
+                          height: blockHeight,
+                          left: `calc(${(lane / lanes) * 100}% + 4px)`,
+                          width: `calc(${100 / lanes}% - 8px)`,
+                        }}
+                        onClick={() => onSelect(appointment)}
+                      >
+                        {blockHeight >= TWO_LINES_PX ? (
+                          <>
+                            <span className="block truncate font-medium">{appointment.customerName}</span>
+                            <span className="block truncate">
+                              {formatMinutes(start)} · {appointment.serviceName}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="block truncate">
+                            <span className="font-medium">{formatMinutes(start)}</span>{' '}
+                            {appointment.customerName}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  },
+                )}
               </div>
             </div>
           );
