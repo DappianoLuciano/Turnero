@@ -7,6 +7,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { WhenText } from './WhenText';
 import { useCreateBooking, type BookableSlot, type PublicBooking, type PublicService } from './booking-api';
+import { forgetSavedBookings } from './saved-bookings';
 import { forgetCustomer, saveCustomer, type SavedCustomer } from './saved-customer';
 
 /** Same rule as the server: optional `+`, 6 to 15 digits, ignoring spaces, dashes, dots and parentheses. */
@@ -137,6 +138,7 @@ export function DetailsStep({
             className="underline"
             onClick={() => {
               forgetCustomer();
+              forgetSavedBookings();
               setName('');
               setPhone('');
               onForget();

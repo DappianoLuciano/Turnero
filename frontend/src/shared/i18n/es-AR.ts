@@ -488,7 +488,7 @@ export const esAR = {
       phone: 'Teléfono',
       phoneHint: 'Con código de área, por ejemplo 11 5555 1234. Lo usamos para identificarte.',
       remembered:
-        'Guardamos tu nombre y teléfono en este dispositivo para que la próxima vez no tengas que escribirlos.',
+        'Guardamos tu nombre, tu teléfono y tus turnos en este dispositivo: la próxima vez no tenés que escribirlos y tus turnos aparecen acá para cambiarlos o cancelarlos.',
       forget: 'No soy yo / borrar mis datos',
       confirm: 'Confirmar reserva',
       confirming: 'Reservando…',
@@ -514,6 +514,10 @@ export const esAR = {
       manageHint: 'Guardá este enlace: también te llega en el recordatorio por WhatsApp.',
       replaced: 'Tu turno anterior quedó cancelado.',
       replaceFailed: 'No pudimos cancelar tu turno anterior. Cancelalo desde su enlace o avisale al negocio.',
+    },
+    mine: {
+      title: 'Tus próximos turnos',
+      manage: 'Ver, cambiar o cancelar',
     },
     contact: {
       label: 'El negocio',

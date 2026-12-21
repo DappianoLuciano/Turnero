@@ -1,5 +1,5 @@
 import { CalendarClock, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError, errorMessage } from '@/shared/api/problem';
 import { formatMoney } from '@/shared/format/money';
@@ -9,6 +9,7 @@ import { Shell } from './BookingShell';
 import { BusinessContact } from './BusinessContact';
 import { WhenText } from './WhenText';
 import { useCancelManagedBooking, useManagedBooking, usePublicCatalog } from './booking-api';
+import { removeSavedBooking, saveBooking } from './saved-bookings';
 
 const m = t.booking.manage;
 
@@ -24,6 +25,14 @@ export function ManageBookingPage() {
   const booking = useManagedBooking(slug, id, token);
   const cancel = useCancelManagedBooking(slug);
   const [confirming, setConfirming] = useState(false);
+
+  // Opened from the link (e.g. the WhatsApp reminder): remember it on this device while it is still ahead.
+  const status = booking.data?.status;
+  const startsAt = booking.data?.startsAt;
+  useEffect(() => {
+    if (status === 'Scheduled' && startsAt) saveBooking({ slug, id, token, startsAt });
+    else if (status) removeSavedBooking(id);
+  }, [slug, id, token, status, startsAt]);
 
   if (catalog.isPending || booking.isPending) {
     return (

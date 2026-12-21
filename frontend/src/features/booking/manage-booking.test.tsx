@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -156,5 +156,49 @@ describe('the customer manages their booking from the link', () => {
     );
     expect(ics).toContain('LOCATION:Av. Siempre Viva 742');
     expect(ics).toContain('/r/demo/turno/new?t=sig-new');
+  });
+
+  it('the booking page lists the upcoming bookings of this device, without the link', async () => {
+    setup();
+    localStorage.setItem(
+      'turnero.booking.appointments',
+      JSON.stringify([
+        { slug: 'demo', id: 'old', token: 'sig', startsAt: oldStart },
+        { slug: 'otro', id: 'x', token: 'y', startsAt: oldStart },
+        { slug: 'demo', id: 'past', token: 'z', startsAt: '2020-01-01T13:00:00Z' },
+      ]),
+    );
+    renderApp('/r/demo');
+
+    const mine = await screen.findByRole('region', { name: t.booking.mine.title });
+    expect(within(mine).getByText(/07\/01\/2030 · 10:00/)).toBeInTheDocument();
+    expect(within(mine).getByText('Corte · Lucas')).toBeInTheDocument();
+    expect(within(mine).getByRole('link', { name: t.booking.mine.manage })).toHaveAttribute(
+      'href',
+      '/r/demo/turno/old?t=sig',
+    );
+    // Past bookings are dropped from the device.
+    expect(localStorage.getItem('turnero.booking.appointments')).not.toContain('past');
+  });
+
+  it('forgets bookings that were cancelled', async () => {
+    setup(() => HttpResponse.json(managed({ status: 'Cancelled', canCancel: false })));
+    localStorage.setItem(
+      'turnero.booking.appointments',
+      JSON.stringify([{ slug: 'demo', id: 'old', token: 'sig', startsAt: oldStart }]),
+    );
+    renderApp('/r/demo');
+
+    expect(await screen.findByRole('button', { name: /Corte/ })).toBeInTheDocument();
+    await waitFor(() => expect(localStorage.getItem('turnero.booking.appointments')).toBeNull());
+    expect(screen.queryByRole('region', { name: t.booking.mine.title })).not.toBeInTheDocument();
+  });
+
+  it('a booking opened from its link is remembered on this device', async () => {
+    setup();
+    renderApp('/r/demo/turno/old?t=sig');
+
+    expect(await screen.findByRole('heading', { name: m.title })).toBeInTheDocument();
+    await waitFor(() => expect(localStorage.getItem('turnero.booking.appointments')).toContain('"id":"old"'));
   });
 });

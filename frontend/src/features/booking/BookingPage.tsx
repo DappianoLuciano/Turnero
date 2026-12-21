@@ -8,6 +8,8 @@ import { Button } from '@/shared/ui/button';
 import { Shell } from './BookingShell';
 import { ConfirmedStep } from './ConfirmedStep';
 import { DetailsStep } from './DetailsStep';
+import { MyBookings } from './MyBookings';
+import { loadSavedBookings, removeSavedBooking, saveBooking, type SavedBooking } from './saved-bookings';
 import { loadSavedCustomer, type SavedCustomer } from './saved-customer';
 import { TimeStep } from './TimeStep';
 import { WhenText } from './WhenText';
@@ -41,6 +43,7 @@ export function BookingPage() {
   const [notice, setNotice] = useState<string | null>(null);
   // Read once: the saved customer of this device (null the first time or when storage is unavailable).
   const [saved, setSaved] = useState<SavedCustomer | null>(() => loadSavedCustomer());
+  const [myBookings, setMyBookings] = useState<SavedBooking[]>(() => loadSavedBookings(slug));
   const [searchParams, setSearchParams] = useSearchParams();
   const replaceId = searchParams.get(REPLACE_PARAM) ?? '';
   const replaceToken = searchParams.get('t') ?? '';
@@ -82,6 +85,7 @@ export function BookingPage() {
   const stopReplacing = () => setSearchParams({}, { replace: true });
 
   const reset = () => {
+    setMyBookings(loadSavedBookings(slug));
     setService(null);
     setChoice(null);
     setSlot(null);
@@ -206,6 +210,11 @@ export function BookingPage() {
         <p className="text-muted-foreground">{t.booking.nothingToBook}</p>
       ) : step === 1 ? (
         <section aria-label={t.booking.steps.service} className="flex flex-col gap-2">
+          {!oldBooking && myBookings.length > 0 && (
+            <div className="mb-6">
+              <MyBookings slug={slug} timeZone={business.timeZone} saved={myBookings} />
+            </div>
+          )}
           <h2 className="text-3xl">{t.booking.steps.service}</h2>
           <ul className="divide-border flex flex-col divide-y">
             {services.map((s, i) => (
@@ -273,11 +282,20 @@ export function BookingPage() {
           onBooked={(booking, customer) => {
             setSaved(customer);
             setConfirmed(booking);
+            saveBooking({
+              slug,
+              id: booking.appointmentId,
+              token: booking.manageToken,
+              startsAt: booking.startsAt,
+            });
             if (oldBooking) {
               cancelOld.mutate(
                 { id: oldBooking.appointmentId, token: replaceToken },
                 {
-                  onSuccess: () => setReplaced('ok'),
+                  onSuccess: () => {
+                    removeSavedBooking(oldBooking.appointmentId);
+                    setReplaced('ok');
+                  },
                   onError: () => setReplaced('failed'),
                   onSettled: stopReplacing,
                 },

@@ -136,20 +136,26 @@ export function useCreateBooking(slug: string) {
   });
 }
 
+const managedQuery = (slug: string, id: string, token: string) => ({
+  queryKey: ['public', slug, 'managed', id, token],
+  queryFn: async (): Promise<ManagedBooking> => {
+    const r = await unwrap(
+      api.GET('/api/public/{slug}/appointments/{id}', {
+        params: { path: { slug, id }, query: { token } },
+      }),
+    );
+    return { ...r, price: Number(r.price) };
+  },
+  retry: false,
+});
+
 export function useManagedBooking(slug: string, id: string, token: string, enabled = true) {
-  return useQuery({
-    queryKey: ['public', slug, 'managed', id, token],
-    queryFn: async (): Promise<ManagedBooking> => {
-      const r = await unwrap(
-        api.GET('/api/public/{slug}/appointments/{id}', {
-          params: { path: { slug, id }, query: { token } },
-        }),
-      );
-      return { ...r, price: Number(r.price) };
-    },
-    enabled: enabled && !!id && !!token,
-    retry: false,
-  });
+  return useQuery({ ...managedQuery(slug, id, token), enabled: enabled && !!id && !!token });
+}
+
+/** Current state of several of the customer's bookings (those saved on this device). */
+export function useManagedBookings(slug: string, bookings: { id: string; token: string }[]) {
+  return useQueries({ queries: bookings.map((b) => managedQuery(slug, b.id, b.token)) });
 }
 
 export function useCancelManagedBooking(slug: string) {
