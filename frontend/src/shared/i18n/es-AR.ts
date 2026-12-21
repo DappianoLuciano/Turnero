@@ -504,9 +504,9 @@ export const esAR = {
       payAtPlace: 'El pago se hace en el local.',
       another: 'Reservar otro turno',
       calendarTitle: 'Guardalo en tu calendario',
-      calendar: 'Agregar al calendario del celular',
+      calendar: 'Calendario del celular',
       calendarHint: 'Se guarda con un aviso 2 horas antes. En iPhone, tocá «Agregar todo».',
-      googleCalendar: 'Agregar a Google Calendar',
+      googleCalendar: 'Google Calendar',
       eventTitle: (service: string, business: string) => `${service} en ${business}`,
       eventDetails: (b: { who: string; price: string }) =>
         `Con ${b.who} · ${b.price}. El pago se hace en el local.`,
