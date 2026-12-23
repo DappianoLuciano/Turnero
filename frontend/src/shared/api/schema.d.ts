@@ -84,38 +84,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/appointments/reminders': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['ListReminders'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/appointments/{id}/reminder-sent': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['MarkReminderSent'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/appointments/{id}': {
     parameters: {
       query?: never;
@@ -148,14 +116,14 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/businesses/current': {
+  '/api/customers/{customerId}/appointments': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    get: operations['GetCurrentBusiness'];
+    get: operations['ListCustomerAppointments'];
     put?: never;
     post?: never;
     delete?: never;
@@ -164,15 +132,15 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/businesses/current/settings': {
+  '/api/businesses/current': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    get?: never;
-    put: operations['UpdateBusinessSettings'];
+    get: operations['GetCurrentBusiness'];
+    put: operations['UpdateCurrentBusiness'];
     post?: never;
     delete?: never;
     options?: never;
@@ -580,14 +548,14 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/public/{slug}/appointments/{token}': {
+  '/api/public/{slug}/appointments/{id}': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    get: operations['GetPublicAppointment'];
+    get: operations['GetManagedBooking'];
     put?: never;
     post?: never;
     delete?: never;
@@ -596,14 +564,14 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/public/{slug}/appointments/{token}/availability': {
+  '/api/public/{slug}/appointments/{id}/calendar.ics': {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    get: operations['GetPublicAppointmentAvailability'];
+    get: operations['GetManagedBookingCalendar'];
     put?: never;
     post?: never;
     delete?: never;
@@ -612,7 +580,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/public/{slug}/appointments/{token}/reschedule': {
+  '/api/public/{slug}/appointments/{id}/cancel': {
     parameters: {
       query?: never;
       header?: never;
@@ -621,23 +589,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations['ReschedulePublicAppointment'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/public/{slug}/appointments/{token}/cancel': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['CancelPublicAppointment'];
+    post: operations['CancelManagedBooking'];
     delete?: never;
     options?: never;
     head?: never;
@@ -710,6 +662,9 @@ export interface components {
     };
     /** @enum {unknown} */
     BusinessRole: 'Owner' | 'Staff' | 'Reception';
+    CancelManagedBookingRequest: {
+      token: string;
+    };
     CashClosingResponse: {
       /** Format: uuid */
       id: string;
@@ -826,9 +781,9 @@ export interface components {
       slug: string;
       timeZone: string;
       currency: string;
-      phone: null | string;
-      /** Format: int32 */
-      customerChangeNoticeHours: number | string;
+      whatsAppPhone: null | string;
+      address: null | string;
+      instagram: null | string;
     };
     CustomerPage: {
       items: components['schemas']['CustomerResponse'][];
@@ -847,6 +802,15 @@ export interface components {
       email: null | string;
       notes: null | string;
       isArchived: boolean;
+      /** Format: date-time */
+      lastVisitAt?: null | string;
+      /**
+       * Format: int32
+       * @default 0
+       */
+      visits: number | string;
+      /** Format: date-time */
+      nextAppointmentAt?: null | string;
     };
     DailyPaymentItem: {
       payment: components['schemas']['PaymentResponse'];
@@ -911,30 +875,6 @@ export interface components {
       isActive: boolean;
       serviceIds: string[];
     };
-    PublicAppointmentResponse: {
-      businessName: string;
-      businessPhone: null | string;
-      /** Format: uuid */
-      professionalId: string;
-      professionalName: string;
-      /** Format: uuid */
-      serviceId: string;
-      serviceName: string;
-      customerName: string;
-      /** Format: date-time */
-      startsAt: string;
-      /** Format: date-time */
-      endsAt: string;
-      /** Format: double */
-      price: number | string;
-      currency: string;
-      status: string;
-      canChange: boolean;
-      /** Format: date-time */
-      changeDeadline: null | string;
-      /** Format: int32 */
-      noticeHours: number | string;
-    };
     PublicAvailabilityResponse: {
       /** Format: date */
       date: string;
@@ -962,12 +902,33 @@ export interface components {
       slug: string;
       timeZone: string;
       currency: string;
-      phone: null | string;
+      whatsAppPhone: null | string;
+      address: null | string;
+      instagram: null | string;
     };
     PublicCatalogResponse: {
       business: components['schemas']['PublicBusinessResponse'];
       services: components['schemas']['PublicServiceResponse'][];
       professionals: components['schemas']['PublicProfessionalResponse'][];
+    };
+    PublicManagedBookingResponse: {
+      /** Format: uuid */
+      appointmentId: string;
+      businessName: string;
+      /** Format: uuid */
+      serviceId: string;
+      serviceName: string;
+      professionalName: string;
+      customerName: string;
+      /** Format: date-time */
+      startsAt: string;
+      /** Format: date-time */
+      endsAt: string;
+      /** Format: double */
+      price: number | string;
+      currency: string;
+      status: string;
+      canCancel: boolean;
     };
     PublicProfessionalResponse: {
       /** Format: uuid */
@@ -997,19 +958,6 @@ export interface components {
       amount: number | string;
       concept: string;
     };
-    ReminderResponse: {
-      /** Format: uuid */
-      appointmentId: string;
-      customerName: string;
-      customerPhone: null | string;
-      professionalName: string;
-      serviceName: string;
-      /** Format: date-time */
-      startsAt: string;
-      /** Format: date-time */
-      reminderSentAt: null | string;
-      manageToken: string;
-    };
     ReplaceProfessionalScheduleRequest: {
       blocks: components['schemas']['BlockInput'][];
     };
@@ -1031,10 +979,6 @@ export interface components {
       status: string;
       /** Format: int32 */
       count: number | string;
-    };
-    ReschedulePublicAppointmentRequest: {
-      /** Format: date-time */
-      startsAt: string;
     };
     ReverseCashMovementRequest: {
       reason: string;
@@ -1127,10 +1071,11 @@ export interface components {
       startsAt: string;
       notes: null | string;
     };
-    UpdateBusinessSettingsRequest: {
-      phone: null | string;
-      /** Format: int32 */
-      customerChangeNoticeHours: number | string;
+    UpdateBusinessRequest: {
+      name: string;
+      whatsAppPhone: null | string;
+      address: null | string;
+      instagram: null | string;
     };
     UpdateCustomerRequest: {
       name: string;
@@ -1386,57 +1331,6 @@ export interface operations {
       };
     };
   };
-  ListReminders: {
-    parameters: {
-      query: {
-        date: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ReminderResponse'][];
-        };
-      };
-    };
-  };
-  MarkReminderSent: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description No Content */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Not Found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-    };
-  };
   UpdateAppointment: {
     parameters: {
       query?: never;
@@ -1543,6 +1437,28 @@ export interface operations {
       };
     };
   };
+  ListCustomerAppointments: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AppointmentResponse'][];
+        };
+      };
+    };
+  };
   GetCurrentBusiness: {
     parameters: {
       query?: never;
@@ -1572,7 +1488,7 @@ export interface operations {
       };
     };
   };
-  UpdateBusinessSettings: {
+  UpdateCurrentBusiness: {
     parameters: {
       query?: never;
       header?: never;
@@ -1581,7 +1497,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['UpdateBusinessSettingsRequest'];
+        'application/json': components['schemas']['UpdateBusinessRequest'];
       };
     };
     responses: {
@@ -1778,6 +1694,7 @@ export interface operations {
       query?: {
         search?: string;
         includeArchived?: boolean;
+        inactiveDays?: number | string;
         page?: number | string;
         pageSize?: number | string;
       };
@@ -2848,13 +2765,15 @@ export interface operations {
       };
     };
   };
-  GetPublicAppointment: {
+  GetManagedBooking: {
     parameters: {
-      query?: never;
+      query?: {
+        token?: string;
+      };
       header?: never;
       path: {
         slug: string;
-        token: string;
+        id: string;
       };
       cookie?: never;
     };
@@ -2866,7 +2785,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['PublicAppointmentResponse'];
+          'application/json': components['schemas']['PublicManagedBookingResponse'];
         };
       };
       /** @description Not Found */
@@ -2880,15 +2799,15 @@ export interface operations {
       };
     };
   };
-  GetPublicAppointmentAvailability: {
+  GetManagedBookingCalendar: {
     parameters: {
-      query: {
-        date: string;
+      query?: {
+        token?: string;
       };
       header?: never;
       path: {
         slug: string;
-        token: string;
+        id: string;
       };
       cookie?: never;
     };
@@ -2899,18 +2818,7 @@ export interface operations {
         headers: {
           [name: string]: unknown;
         };
-        content: {
-          'application/json': components['schemas']['PublicAvailabilityResponse'];
-        };
-      };
-      /** @description Bad Request */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
+        content?: never;
       };
       /** @description Not Found */
       404: {
@@ -2921,41 +2829,30 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
     };
   };
-  ReschedulePublicAppointment: {
+  CancelManagedBooking: {
     parameters: {
       query?: never;
       header?: never;
       path: {
         slug: string;
-        token: string;
+        id: string;
       };
       cookie?: never;
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['ReschedulePublicAppointmentRequest'];
+        'application/json': components['schemas']['CancelManagedBookingRequest'];
       };
     };
     responses: {
-      /** @description OK */
-      200: {
+      /** @description No Content */
+      204: {
         headers: {
           [name: string]: unknown;
         };
-        content: {
-          'application/json': components['schemas']['PublicAppointmentResponse'];
-        };
+        content?: never;
       };
       /** @description Bad Request */
       400: {
@@ -2964,47 +2861,6 @@ export interface operations {
         };
         content: {
           'application/problem+json': components['schemas']['HttpValidationProblemDetails'];
-        };
-      };
-      /** @description Not Found */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-      /** @description Conflict */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-    };
-  };
-  CancelPublicAppointment: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        slug: string;
-        token: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['PublicAppointmentResponse'];
         };
       };
       /** @description Not Found */

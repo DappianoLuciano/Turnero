@@ -21,6 +21,7 @@ import { DateField } from '@/shared/time/DateField';
 import { Button } from '@/shared/ui/button';
 import { Label } from '@/shared/ui/label';
 import { useAppointments, useCreateAppointment, useUpdateAppointment } from './agenda-api';
+import { upperFirst } from '@/shared/ui/calendar';
 import { AgendaGrid } from './AgendaGrid';
 import { AppointmentDetails } from './AppointmentDetails';
 import { AppointmentForm, type AppointmentFormInitial, type AppointmentFormValues } from './AppointmentForm';
@@ -173,7 +174,7 @@ export function AgendaPage() {
             value={date}
             onChange={(next) => isValidDate(next) && goTo(next)}
           />
-          <p className="text-muted-foreground text-sm capitalize">{dayLabel(date)}</p>
+          <p className="text-muted-foreground text-sm">{upperFirst(dayLabel(date))}</p>
         </div>
       )}
 

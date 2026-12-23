@@ -10,9 +10,7 @@ public sealed partial class Business : ITenantRoot
 {
     public const int NameMaxLength = 120;
     public const int SlugMaxLength = 63;
-    public const int PhoneMaxLength = 30;
-    public const int DefaultChangeNoticeHours = 12;
-    public const int MaxChangeNoticeHours = 720;
+    public const int AddressMaxLength = 200;
 
     private Business()
     {
@@ -29,14 +27,14 @@ public sealed partial class Business : ITenantRoot
 
     public string Currency { get; private set; } = Money.DefaultCurrency;
 
-    /// <summary>Contact phone shown to customers on the public pages (optional).</summary>
-    public string? Phone { get; private set; }
+    /// <summary>WhatsApp of the business, digits with an optional leading +. Shown to customers to get in touch.</summary>
+    public string? WhatsAppPhone { get; private set; }
 
-    /// <summary>
-    /// A customer can cancel or reschedule on their own only when the appointment is at least this many hours away.
-    /// 0 means until it starts.
-    /// </summary>
-    public int CustomerChangeNoticeHours { get; private set; } = DefaultChangeNoticeHours;
+    /// <summary>Street address, free text (customers get a map link to it).</summary>
+    public string? Address { get; private set; }
+
+    /// <summary>Instagram username, without @.</summary>
+    public string? Instagram { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -65,13 +63,37 @@ public sealed partial class Business : ITenantRoot
         };
     }
 
-    public void UpdateSettings(string? phone, int customerChangeNoticeHours)
+    /// <summary>Name and contact details the business edits itself. Blank values are stored as null.</summary>
+    public void UpdateProfile(string name, string? whatsAppPhone, string? address, string? instagram)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(customerChangeNoticeHours);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(customerChangeNoticeHours, MaxChangeNoticeHours);
-        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
-        CustomerChangeNoticeHours = customerChangeNoticeHours;
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        Name = name.Trim();
+        WhatsAppPhone = NormalizePhone(whatsAppPhone);
+        Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+        Instagram = NormalizeInstagram(instagram);
     }
+
+    /// <summary>Strips spaces, dashes, dots and parentheses; null when blank.</summary>
+    public static string? NormalizePhone(string? phone) =>
+        string.IsNullOrWhiteSpace(phone) ? null : PhoneSeparators().Replace(phone, string.Empty);
+
+    public static bool IsValidPhone(string? phone) => NormalizePhone(phone) is not { } p || PhoneShape().IsMatch(p);
+
+    /// <summary>"@panny.barber", "instagram.com/panny.barber/" and "panny.barber" are all "panny.barber".</summary>
+    public static string? NormalizeInstagram(string? instagram)
+    {
+        if (string.IsNullOrWhiteSpace(instagram))
+        {
+            return null;
+        }
+
+        var value = instagram.Trim().TrimEnd('/');
+        var slash = value.LastIndexOf('/');
+        return (slash >= 0 ? value[(slash + 1)..] : value).TrimStart('@');
+    }
+
+    public static bool IsValidInstagram(string? instagram) =>
+        NormalizeInstagram(instagram) is not { } i || InstagramShape().IsMatch(i);
 
     /// <summary>Lowercase letters, digits and inner hyphens; valid as a DNS label (subdomain-ready).</summary>
     public static bool IsValidSlug(string? slug) =>
@@ -79,4 +101,13 @@ public sealed partial class Business : ITenantRoot
 
     [GeneratedRegex("^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")]
     private static partial Regex SlugRegex();
+
+    [GeneratedRegex(@"[\s\-\.\(\)]")]
+    private static partial Regex PhoneSeparators();
+
+    [GeneratedRegex(@"^\+?[0-9]{6,15}$")]
+    private static partial Regex PhoneShape();
+
+    [GeneratedRegex(@"^[A-Za-z0-9._]{1,30}$")]
+    private static partial Regex InstagramShape();
 }

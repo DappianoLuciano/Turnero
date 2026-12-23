@@ -41,9 +41,20 @@ export interface PublicBooking {
   endsAt: string;
   price: number;
   currency: string;
-  /** Secret of the link where the customer can change or cancel (`/r/:slug/turno/:token`). */
+  /** Signature of the link with which the customer sees, cancels or changes this booking. */
   manageToken: string;
 }
+
+/** The customer's own booking, opened with its signed link. */
+export type ManagedBooking = Omit<Schemas['PublicManagedBookingResponse'], 'price'> & { price: number };
+
+/** Path of the page where the customer cancels or changes the booking. */
+export const managePath = (slug: string, appointmentId: string, token: string) =>
+  `/r/${slug}/turno/${appointmentId}?t=${encodeURIComponent(token)}`;
+
+/** The booking as an .ics file, served by the API (same origin). */
+export const calendarFilePath = (slug: string, appointmentId: string, token: string) =>
+  `/api/public/${slug}/appointments/${appointmentId}/calendar.ics?token=${encodeURIComponent(token)}`;
 
 export interface BookingRequest {
   professionalId: string;
@@ -126,5 +137,45 @@ export function useCreateBooking(slug: string) {
     },
     // Whatever happens, the times shown may be stale now (someone else may have booked): reload them.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['public', slug, 'availability'] }),
+  });
+}
+
+const managedQuery = (slug: string, id: string, token: string) => ({
+  queryKey: ['public', slug, 'managed', id, token],
+  queryFn: async (): Promise<ManagedBooking> => {
+    const r = await unwrap(
+      api.GET('/api/public/{slug}/appointments/{id}', {
+        params: { path: { slug, id }, query: { token } },
+      }),
+    );
+    return { ...r, price: Number(r.price) };
+  },
+  retry: false,
+});
+
+export function useManagedBooking(slug: string, id: string, token: string, enabled = true) {
+  return useQuery({ ...managedQuery(slug, id, token), enabled: enabled && !!id && !!token });
+}
+
+/** Current state of several of the customer's bookings (those saved on this device). */
+export function useManagedBookings(slug: string, bookings: { id: string; token: string }[]) {
+  return useQueries({ queries: bookings.map((b) => managedQuery(slug, b.id, b.token)) });
+}
+
+export function useCancelManagedBooking(slug: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, token }: { id: string; token: string }) =>
+      unwrap(
+        api.POST('/api/public/{slug}/appointments/{id}/cancel', {
+          params: { path: { slug, id } },
+          body: { token },
+        }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['public', slug, 'managed'] }),
+        queryClient.invalidateQueries({ queryKey: ['public', slug, 'availability'] }),
+      ]),
   });
 }

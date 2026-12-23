@@ -1,16 +1,16 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { BookingPage } from '@/features/booking/BookingPage';
-import { ManageAppointmentPage } from '@/features/booking/ManageAppointmentPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { SignupPage } from '@/features/auth/SignupPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
+import { BusinessPage } from '@/features/business/BusinessPage';
+import { CustomerCardPage } from '@/features/customers/CustomerCardPage';
 import { CustomersPage } from '@/features/customers/CustomersPage';
+import { ManageBookingPage } from '@/features/booking/ManageBookingPage';
 import { navItems } from '@/features/panel/navigation';
 import { AgendaPage } from '@/features/agenda/AgendaPage';
 import { CashPage } from '@/features/cash/CashPage';
 import { SchedulesPage } from '@/features/schedules/SchedulesPage';
-import { RemindersPage } from '@/features/reminders/RemindersPage';
-import { SettingsPage } from '@/features/settings/SettingsPage';
 import { ReportsPage } from '@/features/reports/ReportsPage';
 import { PaymentsPage } from '@/features/payments/PaymentsPage';
 import { StaffPage } from '@/features/staff/StaffPage';
@@ -23,7 +23,7 @@ import { NotFoundPage } from './NotFoundPage';
 /**
  * Two route zones:
  * - /app/*     business panel (requires login)
- * - /r/:slug/* public booking site of a business
+ * - /r/:slug/* public booking site of a business (/r/:slug/turno/:id?t=… is the customer's own booking)
  */
 export const routes: RouteObject[] = [
   { path: '/', element: <Navigate to="/app" replace /> },
@@ -39,14 +39,14 @@ export const routes: RouteObject[] = [
           { index: true, element: <HomePage /> },
           { path: 'services', element: <ServicesPage /> },
           { path: 'customers', element: <CustomersPage /> },
+          { path: 'customers/:id', element: <CustomerCardPage /> },
+          { path: 'business', element: <BusinessPage /> },
           { path: 'staff', element: <StaffPage /> },
           { path: 'agenda', element: <AgendaPage /> },
           { path: 'payments', element: <PaymentsPage /> },
           { path: 'cash-register', element: <CashPage /> },
           { path: 'reports', element: <ReportsPage /> },
           { path: 'schedules', element: <SchedulesPage /> },
-          { path: 'reminders', element: <RemindersPage /> },
-          { path: 'settings', element: <SettingsPage /> },
           ...navItems
             .filter(
               (item) =>
@@ -60,8 +60,7 @@ export const routes: RouteObject[] = [
                   '/app/cash-register',
                   '/app/reports',
                   '/app/schedules',
-                  '/app/reminders',
-                  '/app/settings',
+                  '/app/business',
                 ].includes(item.to),
             )
             .map((item) => ({
@@ -72,7 +71,7 @@ export const routes: RouteObject[] = [
       },
     ],
   },
-  { path: '/r/:slug/turno/:token', element: <ManageAppointmentPage /> },
+  { path: '/r/:slug/turno/:id', element: <ManageBookingPage /> },
   { path: '/r/:slug/*', element: <BookingPage /> },
   { path: '*', element: <NotFoundPage /> },
 ];

@@ -33,11 +33,26 @@ const appointment = (id: string, status: string, startsAt: string, customerName:
   notes: null,
 });
 
-function setup(appointments: unknown[]) {
+/** Weekly hours: by default every day is a working day. */
+function setup(appointments: unknown[], workingDays = [0, 1, 2, 3, 4, 5, 6]) {
+  const requested: string[] = [];
   server.use(
+    http.get(`${API}/api/schedules`, () =>
+      HttpResponse.json({
+        blocks: workingDays.map((dayOfWeek) => ({
+          professionalId: 'p1',
+          dayOfWeek,
+          startMinute: 540,
+          endMinute: 1200,
+        })),
+      }),
+    ),
     http.post(`${API}/api/auth/refresh`, () => HttpResponse.json(sessionFixture)),
     http.get(`${API}/api/businesses/current`, () => HttpResponse.json(business)),
-    http.get(`${API}/api/appointments`, () => HttpResponse.json(appointments)),
+    http.get(`${API}/api/appointments`, ({ request }) => {
+      requested.push(new URL(request.url).searchParams.get('date') ?? '');
+      return HttpResponse.json(appointments);
+    }),
     http.get(`${API}/api/payments/daily`, () =>
       HttpResponse.json({ currency: 'ARS', total: 12500, byMethod: [], items: [] }),
     ),
@@ -54,6 +69,7 @@ function setup(appointments: unknown[]) {
       }),
     ),
   );
+  return requested;
 }
 
 describe('home page', () => {
@@ -104,6 +120,25 @@ describe('home page', () => {
       '/app/agenda',
     );
     expect(screen.getByText(t.panel.home.pending(0))).toBeInTheDocument();
+  });
+
+  it('shows the next working day when nobody works today', async () => {
+    const todayWeekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+    const tomorrow = addDay(today);
+    // Everybody works every day but today.
+    const requested = setup(
+      [appointment('a1', 'Scheduled', `${tomorrow}T12:00:00Z`, 'Ana Pérez')],
+      [0, 1, 2, 3, 4, 5, 6].filter((d) => d !== todayWeekday),
+    );
+    renderApp('/app');
+
+    expect(await screen.findByText(/Ana Pérez/)).toBeInTheDocument();
+    expect(screen.getByText(/Hoy no se atiende/)).toBeInTheDocument();
+    expect(requested).toEqual([tomorrow]);
+    expect(screen.getByRole('link', { name: /Ana Pérez/ })).toHaveAttribute(
+      'href',
+      `/app/agenda?date=${tomorrow}`,
+    );
   });
 });
 

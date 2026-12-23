@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Api.Modules.Appointments.Contracts;
 using Api.Modules.Customers.Domain;
 using Api.Shared.Auth;
 using Api.Shared.Errors;
@@ -10,15 +11,23 @@ using Npgsql;
 
 namespace Api.Modules.Customers.Features;
 
+/// <param name="LastVisitAt">Start of the last completed appointment (in lists and single reads).</param>
+/// <param name="NextAppointmentAt">Next scheduled appointment from now on.</param>
 public sealed record CustomerResponse(
-    Guid Id, string Name, string? Phone, string? Email, string? Notes, bool IsArchived)
+    Guid Id, string Name, string? Phone, string? Email, string? Notes, bool IsArchived,
+    DateTimeOffset? LastVisitAt = null, int Visits = 0, DateTimeOffset? NextAppointmentAt = null)
 {
-    internal static CustomerResponse From(Customer c) => new(c.Id, c.Name, c.Phone, c.Email, c.Notes, c.IsArchived);
+    internal static CustomerResponse From(Customer c, CustomerVisitStats? stats = null) =>
+        new(c.Id, c.Name, c.Phone, c.Email, c.Notes, c.IsArchived,
+            stats?.LastVisitAt, stats?.Visits ?? 0, stats?.NextAppointmentAt);
 }
 
 public sealed record CustomerPage(IReadOnlyList<CustomerResponse> Items, int Total, int Page, int PageSize);
 
-/// <summary>GET /api/customers?search=&amp;includeArchived=&amp;page=&amp;pageSize=: name order.</summary>
+/// <summary>
+/// GET /api/customers?search=&amp;includeArchived=&amp;inactiveDays=&amp;page=&amp;pageSize=: name order, with visit
+/// stats. <c>inactiveDays</c> keeps only customers who came before but not in that many days, with nothing booked.
+/// </summary>
 internal static class ListCustomers
 {
     public const int DefaultPageSize = 25;
@@ -31,9 +40,11 @@ internal static class ListCustomers
             .Produces<CustomerPage>();
 
     private static async Task<IResult> HandleAsync(
-        AppDbContext db, CancellationToken cancellationToken,
-        string? search = null, bool includeArchived = false, int page = 1, int pageSize = DefaultPageSize)
+        AppDbContext db, ICustomerVisits visits, TimeProvider clock, CancellationToken cancellationToken,
+        string? search = null, bool includeArchived = false, int? inactiveDays = null, int page = 1,
+        int pageSize = DefaultPageSize)
     {
+        var now = clock.GetUtcNow();
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
@@ -41,6 +52,12 @@ internal static class ListCustomers
         if (!includeArchived)
         {
             query = query.Where(c => !c.IsArchived);
+        }
+
+        if (inactiveDays is { } days)
+        {
+            var lapsed = await visits.GetLapsedAsync(now.AddDays(-Math.Clamp(days, 1, 3650)), now, cancellationToken);
+            query = query.Where(c => lapsed.Contains(c.Id));
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -62,7 +79,10 @@ internal static class ListCustomers
             .OrderBy(c => c.Name).ThenBy(c => c.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .ToListAsync(cancellationToken);
-        return TypedResults.Ok(new CustomerPage(items.Select(CustomerResponse.From).ToList(), total, page, pageSize));
+        var stats = (await visits.GetStatsAsync(items.Select(c => c.Id).ToList(), now, cancellationToken))
+            .ToDictionary(v => v.CustomerId);
+        return TypedResults.Ok(new CustomerPage(
+            items.Select(c => CustomerResponse.From(c, stats.GetValueOrDefault(c.Id))).ToList(), total, page, pageSize));
     }
 
     private static string EscapeLike(string value) =>
@@ -79,11 +99,13 @@ internal static class GetCustomer
             .Produces<CustomerResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-    private static async Task<IResult> HandleAsync(Guid id, AppDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> HandleAsync(
+        Guid id, AppDbContext db, ICustomerVisits visits, TimeProvider clock, CancellationToken cancellationToken)
     {
         var customer = await db.Set<Customer>().AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, cancellationToken)
             ?? throw CustomerErrors.NotFound();
-        return TypedResults.Ok(CustomerResponse.From(customer));
+        var stats = await visits.GetStatsAsync([customer.Id], clock.GetUtcNow(), cancellationToken);
+        return TypedResults.Ok(CustomerResponse.From(customer, stats.SingleOrDefault()));
     }
 }
 

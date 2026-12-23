@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/shared/i18n';
+import { formatDate, todayIn } from '@/shared/time/business-time';
 import { renderApp } from '@/test/render';
 import { API, problem, server } from '@/test/server';
 
@@ -34,6 +35,7 @@ const confirmation = {
   endsAt: '2030-01-07T13:30:00Z',
   price: 8500,
   currency: 'ARS',
+  manageToken: 'tok-a1',
 };
 
 function setup(
@@ -119,6 +121,52 @@ describe('public booking site', () => {
     expect(screen.getByRole('button', { name: 'Mateo' })).toBeInTheDocument();
   });
 
+  it('shows what was chosen and lets the customer change it', async () => {
+    setup();
+    renderApp('/r/demo');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Corte/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Lucas' }));
+
+    const selection = screen.getByRole('region', { name: t.booking.selection.label });
+    expect(selection).toHaveTextContent('Corte');
+    expect(selection).toHaveTextContent('Lucas');
+
+    await userEvent.click(screen.getByRole('button', { name: t.booking.selection.changeProfessional }));
+    expect(await screen.findByRole('button', { name: 'Mateo' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: t.booking.selection.changeService }));
+    expect(await screen.findByText(t.booking.step(1, 4))).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: t.booking.selection.label })).not.toBeInTheDocument();
+  });
+
+  it('picks any other day in the calendar and asks for the times of that day', async () => {
+    setup();
+    const dates: string[] = [];
+    server.use(
+      http.get(`${API}/api/public/demo/availability`, ({ request }) => {
+        const date = new URL(request.url).searchParams.get('date') ?? '';
+        dates.push(date);
+        return HttpResponse.json({ date, isClosed: false, slots: [tenAm] });
+      }),
+    );
+    renderApp('/r/demo');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Barba/ }));
+    await userEvent.click(await screen.findByRole('button', { name: t.booking.time.otherDate }));
+    await userEvent.click(await screen.findByRole('button', { name: t.calendar.nextMonth }));
+    // The 15th of next month: always past the 14-day strip (so it is shown on its own) and within the 90 days the
+    // API accepts. (The 1st of next month is already in the strip from the 18th of each month on.)
+    await userEvent.click(screen.getByRole('button', { name: / 15 de / }));
+
+    const today = todayIn(business.timeZone);
+    const [year, month] = today.split('-').map(Number) as [number, number];
+    const picked = new Date(Date.UTC(year, month, 15)).toISOString().slice(0, 10);
+    expect(await screen.findByRole('button', { name: formatDate(picked) })).toBeInTheDocument();
+    expect(dates).toContain(picked);
+    expect(screen.queryByRole('button', { name: t.calendar.nextMonth })).not.toBeInTheDocument();
+  });
+
   it('books a time end to end without an account and remembers the customer on this device', async () => {
     setup();
     const sent = captureBooking();
@@ -142,6 +190,15 @@ describe('public booking site', () => {
     // 13:00Z is 10:00 in the business's zone, written as day/month/year.
     expect(screen.getByText(/07\/01\/2030 · 10:00/)).toBeInTheDocument();
     expect(screen.getByText(t.booking.confirmed.payAtPlace)).toBeInTheDocument();
+    // The booking can be added to the phone's calendar (an .ics served by the API) or to Google Calendar.
+    expect(screen.getByRole('link', { name: t.booking.confirmed.calendar })).toHaveAttribute(
+      'href',
+      '/api/public/demo/appointments/a1/calendar.ics?token=tok-a1',
+    );
+    const google = new URL(
+      screen.getByRole('link', { name: t.booking.confirmed.googleCalendar }).getAttribute('href') ?? '',
+    );
+    expect(google.searchParams.get('dates')).toMatch(/^20300107T130000Z\//);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).toEqual({
       name: 'Ana Pérez',
       phone: '11 5555-1234',
@@ -235,6 +292,32 @@ describe('public booking site', () => {
     expect(await screen.findByText(t.booking.unavailable)).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: t.booking.steps.time })).toBeInTheDocument();
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it('starts on the first day with free times when today is closed', async () => {
+    const today = todayIn(business.timeZone);
+    const [year, month, day] = today.split('-').map(Number) as [number, number, number];
+    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+    server.use(
+      http.get(`${API}/api/public/demo/catalog`, () =>
+        HttpResponse.json({ business, services: [beard], professionals: [lucas] }),
+      ),
+      http.get(`${API}/api/public/demo/availability`, ({ request }) => {
+        const date = new URL(request.url).searchParams.get('date') ?? '';
+        return date === today
+          ? HttpResponse.json({ date, isClosed: true, slots: [] })
+          : HttpResponse.json({ date, isClosed: false, slots: [tenAm] });
+      }),
+    );
+    renderApp('/r/demo');
+
+    await userEvent.click(await screen.findByRole('button', { name: /Barba/ }));
+
+    expect(
+      await screen.findByRole('button', { name: t.booking.time.slotLabel('10:00') }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { pressed: true })).toHaveAttribute('data-day', tomorrow);
+    expect(screen.queryByText(t.booking.time.closed)).not.toBeInTheDocument();
   });
 
   it('shows a message when the chosen day has no times, and when it is closed', async () => {

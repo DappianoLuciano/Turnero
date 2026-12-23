@@ -12,3 +12,4 @@
 !.env.example
 backend/tests
 docs
+.logs/

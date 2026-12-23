@@ -11,13 +11,13 @@ internal static class BusinessesModule
     {
         services.AddScoped<IBusinessDirectory, BusinessDirectory>();
         services.AddScoped<IBusinessProvisioning, BusinessProvisioning>();
-        services.AddScoped<IBusinessLookup, BusinessLookup>();
+        services.AddScoped<IBusinessRegistry, BusinessRegistry>();
         return services;
     }
 
     public static void MapBusinessesEndpoints(ApiRouteGroups groups)
     {
         GetCurrentBusiness.Map(groups.Tenant);
-        UpdateBusinessSettings.Map(groups.Tenant);
+        UpdateCurrentBusiness.Map(groups.Tenant);
     }
 }

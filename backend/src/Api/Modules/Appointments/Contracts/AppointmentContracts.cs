@@ -74,34 +74,61 @@ public interface IAppointmentCreator
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>An appointment as its customer sees and manages it (through the link they were given).</summary>
-public sealed record ManagedAppointment(
-    Guid Id, Guid CustomerId, Guid ProfessionalId, Guid ServiceId, string Status, DateTimeOffset StartsAt,
-    DateTimeOffset EndsAt, decimal Price, string Currency);
+/// <summary>How a customer has been coming: last completed visit, how many, and the next booked appointment.</summary>
+public sealed record CustomerVisitStats(
+    Guid CustomerId, DateTimeOffset? LastVisitAt, int Visits, DateTimeOffset? NextAppointmentAt);
 
-/// <summary>
-/// Secret links to one appointment, for its customer (no account): view, reschedule or cancel. The token is a
-/// signature of the appointment id, so nothing is stored and the business can include the link in a reminder.
-/// </summary>
-public interface IAppointmentLinks
+/// <summary>Visit history of customers (customer list, win-back of customers who stopped coming).</summary>
+public interface ICustomerVisits
 {
-    /// <summary>The token of an appointment of the current business.</summary>
-    string CreateToken(Guid appointmentId);
+    /// <summary>Stats of <paramref name="customerIds"/>; customers without appointments are omitted.</summary>
+    Task<IReadOnlyList<CustomerVisitStats>> GetStatsAsync(
+        IReadOnlyCollection<Guid> customerIds, DateTimeOffset now, CancellationToken cancellationToken = default);
 
-    /// <summary>The appointment the token points to in the current business, or null if it is invalid or unknown.</summary>
-    Task<ManagedAppointment?> FindByTokenAsync(string token, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Customers who came at least once, whose last completed visit started before <paramref name="lastVisitBefore"/>
+    /// and who have nothing booked from <paramref name="now"/> on.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetLapsedAsync(
+        DateTimeOffset lastVisitBefore, DateTimeOffset now, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Changes a customer can make to their own appointment. Callers enforce the business's notice policy.</summary>
+/// <summary>An appointment as its customer sees it when managing it from a link (no login).</summary>
+public sealed record SelfServiceAppointment(
+    Guid Id, Guid CustomerId, Guid ProfessionalId, Guid ServiceId, DateTimeOffset StartsAt, DateTimeOffset EndsAt,
+    string Status, decimal Price, string Currency);
+
+/// <summary>Lets customers see and cancel their own appointment (public booking site, signed link).</summary>
 public interface IAppointmentSelfService
 {
-    /// <summary>
-    /// Moves a scheduled appointment to another time, keeping professional, service, duration and price. A 409
-    /// <c>appointment_not_editable</c> if it is not scheduled; <c>appointment_overlap</c> if the time is taken.
-    /// </summary>
-    Task<ManagedAppointment> RescheduleAsync(
-        Guid appointmentId, DateTimeOffset startsAt, CancellationToken cancellationToken = default);
+    Task<SelfServiceAppointment?> FindAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Cancels a scheduled appointment. A 409 <c>appointment_not_editable</c> if it is not scheduled.</summary>
-    Task<ManagedAppointment> CancelAsync(Guid appointmentId, CancellationToken cancellationToken = default);
+    /// <summary>Cancels a scheduled appointment. False when it is not scheduled anymore (or does not exist).</summary>
+    Task<bool> CancelAsync(Guid id, CancellationToken cancellationToken = default);
+}
+
+public enum ReminderKind
+{
+    /// <summary>The day before (between 24 and 3 hours ahead).</summary>
+    DayBefore,
+
+    /// <summary>A couple of hours before (2 hours ahead or less).</summary>
+    Soon,
+}
+
+/// <summary>A reminder that should go out now.</summary>
+public sealed record DueReminder(
+    Guid AppointmentId, ReminderKind Kind, Guid CustomerId, Guid ProfessionalId, Guid ServiceId, DateTimeOffset StartsAt);
+
+/// <summary>Which scheduled appointments of the current tenant need a reminder, and recording that it went out.</summary>
+public interface IAppointmentReminders
+{
+    /// <summary>
+    /// Scheduled appointments whose reminder is due at <paramref name="now"/> and was not sent. An appointment
+    /// booked too close to its start gets no reminder of that kind (the confirmation is fresh).
+    /// </summary>
+    Task<IReadOnlyList<DueReminder>> GetDueAsync(DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    Task MarkSentAsync(Guid appointmentId, ReminderKind kind, DateTimeOffset now,
+        CancellationToken cancellationToken = default);
 }

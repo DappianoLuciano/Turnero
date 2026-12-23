@@ -60,6 +60,29 @@ internal static class ListAppointments
     }
 }
 
+/// <summary>GET /api/customers/{customerId}/appointments: the customer's history, newest first (customer card).</summary>
+internal static class ListCustomerAppointments
+{
+    public const int Limit = 100;
+
+    public static void Map(RouteGroupBuilder group) =>
+        group.MapGet("/customers/{customerId:guid}/appointments", HandleAsync)
+            .WithName("ListCustomerAppointments")
+            .WithTags("Appointments")
+            .Produces<IReadOnlyList<AppointmentResponse>>();
+
+    private static async Task<IResult> HandleAsync(
+        Guid customerId, AppDbContext db, AppointmentViews views, CancellationToken cancellationToken)
+    {
+        var appointments = await db.Set<Appointment>().AsNoTracking()
+            .Where(a => a.CustomerId == customerId)
+            .OrderByDescending(a => a.StartsAt).ThenBy(a => a.Id)
+            .Take(Limit)
+            .ToListAsync(cancellationToken);
+        return TypedResults.Ok(await views.BuildAsync(appointments, cancellationToken));
+    }
+}
+
 /// <summary>POST /api/appointments (any member of the business).</summary>
 internal static class CreateAppointment
 {

@@ -9,17 +9,15 @@ namespace Api.Modules.Booking;
 /// </summary>
 internal static class BookingModule
 {
-    public static IServiceCollection AddBookingModule(this IServiceCollection services) =>
-        services.AddScoped<PublicAppointments>();
+    public static IServiceCollection AddBookingModule(this IServiceCollection services) => services;
 
     public static void MapBookingEndpoints(ApiRouteGroups groups)
     {
         GetPublicCatalog.Map(groups.Public);
         GetPublicAvailability.Map(groups.Public);
         CreatePublicBooking.Map(groups.Public);
-        GetPublicAppointment.Map(groups.Public);
-        GetPublicAppointmentAvailability.Map(groups.Public);
-        ReschedulePublicAppointment.Map(groups.Public);
-        CancelPublicAppointment.Map(groups.Public);
+        GetManagedBooking.Map(groups.Public);
+        GetManagedBookingCalendar.Map(groups.Public);
+        CancelManagedBooking.Map(groups.Public);
     }
 }

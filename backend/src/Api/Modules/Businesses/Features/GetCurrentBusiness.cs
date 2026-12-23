@@ -8,12 +8,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.Modules.Businesses.Features;
 
+public sealed record CurrentBusinessResponse(
+    Guid Id, string Name, string Slug, string TimeZone, string Currency,
+    string? WhatsAppPhone, string? Address, string? Instagram)
+{
+    internal static CurrentBusinessResponse From(BusinessSummary b) =>
+        new(b.Id, b.Name, b.Slug, b.TimeZone, b.Currency, b.WhatsAppPhone, b.Address, b.Instagram);
+}
+
 /// <summary>GET /api/businesses/current: the business the access token is bound to.</summary>
 internal static class GetCurrentBusiness
 {
-    public sealed record CurrentBusinessResponse(
-        Guid Id, string Name, string Slug, string TimeZone, string Currency, string? Phone, int CustomerChangeNoticeHours);
-
     public static void Map(RouteGroupBuilder group) =>
         group.MapGet("/businesses/current", HandleAsync)
             .WithName("GetCurrentBusiness")
@@ -25,47 +30,47 @@ internal static class GetCurrentBusiness
     {
         var business = await directory.GetCurrentAsync(cancellationToken)
             ?? throw AppException.NotFound("business_not_found", "Business not found.");
-        return TypedResults.Ok(ToResponse(business));
+        return TypedResults.Ok(CurrentBusinessResponse.From(business));
     }
-
-    internal static CurrentBusinessResponse ToResponse(BusinessSummary b) =>
-        new(b.Id, b.Name, b.Slug, b.TimeZone, b.Currency, b.Phone, b.CustomerChangeNoticeHours);
 }
 
-/// <summary>PUT /api/businesses/current/settings (owner only): contact phone and the notice customers must respect.</summary>
-internal static class UpdateBusinessSettings
+/// <summary>PUT /api/businesses/current (owner only): name and contact details shown to customers.</summary>
+internal static class UpdateCurrentBusiness
 {
-    public sealed record UpdateBusinessSettingsRequest(string? Phone, int CustomerChangeNoticeHours);
+    public sealed record UpdateBusinessRequest(string Name, string? WhatsAppPhone, string? Address, string? Instagram);
 
-    internal sealed class Validator : AbstractValidator<UpdateBusinessSettingsRequest>
+    internal sealed class Validator : AbstractValidator<UpdateBusinessRequest>
     {
         public Validator()
         {
-            RuleFor(r => r.Phone).MaximumLength(Business.PhoneMaxLength).WithErrorCode("too_long");
-            RuleFor(r => r.CustomerChangeNoticeHours)
-                .InclusiveBetween(0, Business.MaxChangeNoticeHours).WithErrorCode("out_of_range");
+            RuleFor(r => r.Name).NotEmpty().WithErrorCode("required")
+                .MaximumLength(Business.NameMaxLength).WithErrorCode("too_long");
+            RuleFor(r => r.WhatsAppPhone).Must(Business.IsValidPhone).WithErrorCode("invalid_phone");
+            RuleFor(r => r.Address).MaximumLength(Business.AddressMaxLength).WithErrorCode("too_long");
+            RuleFor(r => r.Instagram).Must(Business.IsValidInstagram).WithErrorCode("invalid_instagram");
         }
     }
 
     public static void Map(RouteGroupBuilder group) =>
-        group.MapPut("/businesses/current/settings", HandleAsync)
-            .WithName("UpdateBusinessSettings")
+        group.MapPut("/businesses/current", HandleAsync)
+            .WithName("UpdateCurrentBusiness")
             .WithTags("Businesses")
             .RequireAuthorization(AuthPolicies.Owner)
-            .Produces<GetCurrentBusiness.CurrentBusinessResponse>()
+            .Produces<CurrentBusinessResponse>()
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
     private static async Task<IResult> HandleAsync(
-        UpdateBusinessSettingsRequest request, AppDbContext db, IBusinessDirectory directory,
-        CancellationToken cancellationToken)
+        UpdateBusinessRequest request, AppDbContext db, IBusinessDirectory directory, CancellationToken cancellationToken)
     {
-        // The tenant query filter leaves exactly the current business.
+        // RLS: the only row visible is the business of the token.
         var business = await db.Set<Business>().SingleOrDefaultAsync(cancellationToken)
             ?? throw AppException.NotFound("business_not_found", "Business not found.");
-        business.UpdateSettings(request.Phone, request.CustomerChangeNoticeHours);
+        business.UpdateProfile(request.Name, request.WhatsAppPhone, request.Address, request.Instagram);
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(GetCurrentBusiness.ToResponse(
-            (await directory.GetCurrentAsync(cancellationToken))!));
+
+        var updated = await directory.GetCurrentAsync(cancellationToken)
+            ?? throw AppException.NotFound("business_not_found", "Business not found.");
+        return TypedResults.Ok(CurrentBusinessResponse.From(updated));
     }
 }

@@ -14,7 +14,7 @@ internal sealed class BusinessDirectory(AppDbContext db) : IBusinessDirectory
         db.Set<Business>()
             .AsNoTracking()
             .Select(b => new BusinessSummary(
-                b.Id, b.Name, b.Slug, b.TimeZone, b.Currency, b.Phone, b.CustomerChangeNoticeHours))
+                b.Id, b.Name, b.Slug, b.TimeZone, b.Currency, b.WhatsAppPhone, b.Address, b.Instagram))
             .SingleOrDefaultAsync(cancellationToken);
 }
 
@@ -47,23 +47,17 @@ internal sealed class BusinessProvisioning(
     }
 }
 
-internal sealed class BusinessLookup(AppDbContext db, TenantContext tenant) : IBusinessLookup
+internal sealed class BusinessRegistry(AppDbContext db, TenantContext tenant) : IBusinessRegistry
 {
-    public async Task<Guid?> FindIdBySlugAsync(string slug, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Guid>> ListIdsAsync(CancellationToken cancellationToken = default)
     {
-        if (!Business.IsValidSlug(slug))
-        {
-            return null;
-        }
-
-        // Same narrow, SELECT-only RLS policy as the public booking site (ADR 0012): sees exactly one row.
+        // No tenant: only the system_scan policy (SELECT of businesses, nothing else) lets these rows through.
         tenant.Set(null, null);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlAsync($"SELECT set_config({TenantSettings.PublicSlug}, {slug}, true)", cancellationToken);
-        var ids = await db.Database
-            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM businesses WHERE slug = {slug}")
+        await db.Database.ExecuteSqlAsync($"SELECT set_config({TenantSettings.SystemScan}, 'on', true)", cancellationToken);
+        var ids = await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM businesses ORDER BY id")
             .ToListAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return ids.Count == 1 ? ids[0] : null;
+        return ids;
     }
 }

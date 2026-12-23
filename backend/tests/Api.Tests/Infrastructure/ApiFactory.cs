@@ -24,6 +24,9 @@ public sealed class ApiFactory(PostgresFixture db) : WebApplicationFactory<Progr
             ["RateLimiting:SignupsPerHour"] = "10000",
             ["RateLimiting:PublicBookingsPerHour"] = "100000",
             ["RateLimiting:PublicPerMinute"] = "100000",
+            // Reminder passes are run explicitly by the tests (ReminderRunnerTests), never on a timer.
+            ["Reminders:Enabled"] = "false",
+            ["PublicSite:Url"] = "https://turnero.test",
         }));
     }
 

@@ -258,74 +258,6 @@
         }
       }
     },
-    "/api/appointments/reminders": {
-      "get": {
-        "tags": [
-          "Appointments"
-        ],
-        "operationId": "ListReminders",
-        "parameters": [
-          {
-            "name": "date",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ReminderResponse"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/appointments/{id}/reminder-sent": {
-      "post": {
-        "tags": [
-          "Appointments"
-        ],
-        "operationId": "MarkReminderSent",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/appointments/{id}": {
       "put": {
         "tags": [
@@ -468,6 +400,40 @@
         }
       }
     },
+    "/api/customers/{customerId}/appointments": {
+      "get": {
+        "tags": [
+          "Appointments"
+        ],
+        "operationId": "ListCustomerAppointments",
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AppointmentResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/businesses/current": {
       "get": {
         "tags": [
@@ -496,19 +462,17 @@
             }
           }
         }
-      }
-    },
-    "/api/businesses/current/settings": {
+      },
       "put": {
         "tags": [
           "Businesses"
         ],
-        "operationId": "UpdateBusinessSettings",
+        "operationId": "UpdateCurrentBusiness",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateBusinessSettingsRequest"
+                "$ref": "#/components/schemas/UpdateBusinessRequest"
               }
             }
           },
@@ -770,6 +734,18 @@
             "schema": {
               "type": "boolean",
               "default": false
+            }
+          },
+          {
+            "name": "inactiveDays",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
             }
           },
           {
@@ -2177,12 +2153,12 @@
         }
       }
     },
-    "/api/public/{slug}/appointments/{token}": {
+    "/api/public/{slug}/appointments/{id}": {
       "get": {
         "tags": [
           "PublicBooking"
         ],
-        "operationId": "GetPublicAppointment",
+        "operationId": "GetManagedBooking",
         "parameters": [
           {
             "name": "slug",
@@ -2193,68 +2169,19 @@
             }
           },
           {
-            "name": "token",
+            "name": "id",
             "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublicAppointmentResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/public/{slug}/appointments/{token}/availability": {
-      "get": {
-        "tags": [
-          "PublicBooking"
-        ],
-        "operationId": "GetPublicAppointmentAvailability",
-        "parameters": [
-          {
-            "name": "slug",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "token",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "date",
-            "in": "query",
             "required": true,
             "schema": {
               "type": "string",
-              "format": "date"
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2264,17 +2191,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PublicAvailabilityResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/PublicManagedBookingResponse"
                 }
               }
             }
@@ -2288,9 +2205,48 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/public/{slug}/appointments/{id}/calendar.ics": {
+      "get": {
+        "tags": [
+          "PublicBooking"
+        ],
+        "operationId": "GetManagedBookingCalendar",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           },
-          "409": {
-            "description": "Conflict",
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2302,12 +2258,12 @@
         }
       }
     },
-    "/api/public/{slug}/appointments/{token}/reschedule": {
+    "/api/public/{slug}/appointments/{id}/cancel": {
       "post": {
         "tags": [
           "PublicBooking"
         ],
-        "operationId": "ReschedulePublicAppointment",
+        "operationId": "CancelManagedBooking",
         "parameters": [
           {
             "name": "slug",
@@ -2318,11 +2274,12 @@
             }
           },
           {
-            "name": "token",
+            "name": "id",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -2330,22 +2287,15 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReschedulePublicAppointmentRequest"
+                "$ref": "#/components/schemas/CancelManagedBookingRequest"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublicAppointmentResponse"
-                }
-              }
-            }
+          "204": {
+            "description": "No Content"
           },
           "400": {
             "description": "Bad Request",
@@ -2353,64 +2303,6 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/public/{slug}/appointments/{token}/cancel": {
-      "post": {
-        "tags": [
-          "PublicBooking"
-        ],
-        "operationId": "CancelPublicAppointment",
-        "parameters": [
-          {
-            "name": "slug",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "token",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublicAppointmentResponse"
                 }
               }
             }
@@ -2676,6 +2568,17 @@
           "Staff",
           "Reception"
         ]
+      },
+      "CancelManagedBookingRequest": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
       },
       "CashClosingResponse": {
         "required": [
@@ -3110,8 +3013,9 @@
           "slug",
           "timeZone",
           "currency",
-          "phone",
-          "customerChangeNoticeHours"
+          "whatsAppPhone",
+          "address",
+          "instagram"
         ],
         "type": "object",
         "properties": {
@@ -3131,19 +3035,23 @@
           "currency": {
             "type": "string"
           },
-          "phone": {
+          "whatsAppPhone": {
             "type": [
               "null",
               "string"
             ]
           },
-          "customerChangeNoticeHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "address": {
             "type": [
-              "integer",
+              "null",
               "string"
-            ],
-            "format": "int32"
+            ]
+          },
+          "instagram": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -3226,6 +3134,29 @@
           },
           "isArchived": {
             "type": "boolean"
+          },
+          "lastVisitAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "visits": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "nextAppointmentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -3488,94 +3419,6 @@
           }
         }
       },
-      "PublicAppointmentResponse": {
-        "required": [
-          "businessName",
-          "businessPhone",
-          "professionalId",
-          "professionalName",
-          "serviceId",
-          "serviceName",
-          "customerName",
-          "startsAt",
-          "endsAt",
-          "price",
-          "currency",
-          "status",
-          "canChange",
-          "changeDeadline",
-          "noticeHours"
-        ],
-        "type": "object",
-        "properties": {
-          "businessName": {
-            "type": "string"
-          },
-          "businessPhone": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "professionalId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "professionalName": {
-            "type": "string"
-          },
-          "serviceId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "serviceName": {
-            "type": "string"
-          },
-          "customerName": {
-            "type": "string"
-          },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "price": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "canChange": {
-            "type": "boolean"
-          },
-          "changeDeadline": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "noticeHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          }
-        }
-      },
       "PublicAvailabilityResponse": {
         "required": [
           "date",
@@ -3660,7 +3503,9 @@
           "slug",
           "timeZone",
           "currency",
-          "phone"
+          "whatsAppPhone",
+          "address",
+          "instagram"
         ],
         "type": "object",
         "properties": {
@@ -3676,7 +3521,19 @@
           "currency": {
             "type": "string"
           },
-          "phone": {
+          "whatsAppPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instagram": {
             "type": [
               "null",
               "string"
@@ -3706,6 +3563,70 @@
             "items": {
               "$ref": "#/components/schemas/PublicProfessionalResponse"
             }
+          }
+        }
+      },
+      "PublicManagedBookingResponse": {
+        "required": [
+          "appointmentId",
+          "businessName",
+          "serviceId",
+          "serviceName",
+          "professionalName",
+          "customerName",
+          "startsAt",
+          "endsAt",
+          "price",
+          "currency",
+          "status",
+          "canCancel"
+        ],
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "businessName": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "professionalName": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "canCancel": {
+            "type": "boolean"
           }
         }
       },
@@ -3816,54 +3737,6 @@
           }
         }
       },
-      "ReminderResponse": {
-        "required": [
-          "appointmentId",
-          "customerName",
-          "customerPhone",
-          "professionalName",
-          "serviceName",
-          "startsAt",
-          "reminderSentAt",
-          "manageToken"
-        ],
-        "type": "object",
-        "properties": {
-          "appointmentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "customerName": {
-            "type": "string"
-          },
-          "customerPhone": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "professionalName": {
-            "type": "string"
-          },
-          "serviceName": {
-            "type": "string"
-          },
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "reminderSentAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "manageToken": {
-            "type": "string"
-          }
-        }
-      },
       "ReplaceProfessionalScheduleRequest": {
         "required": [
           "blocks"
@@ -3949,18 +3822,6 @@
               "string"
             ],
             "format": "int32"
-          }
-        }
-      },
-      "ReschedulePublicAppointmentRequest": {
-        "required": [
-          "startsAt"
-        ],
-        "type": "object",
-        "properties": {
-          "startsAt": {
-            "type": "string",
-            "format": "date-time"
           }
         }
       },
@@ -4305,26 +4166,35 @@
           }
         }
       },
-      "UpdateBusinessSettingsRequest": {
+      "UpdateBusinessRequest": {
         "required": [
-          "phone",
-          "customerChangeNoticeHours"
+          "name",
+          "whatsAppPhone",
+          "address",
+          "instagram"
         ],
         "type": "object",
         "properties": {
-          "phone": {
+          "name": {
+            "type": "string"
+          },
+          "whatsAppPhone": {
             "type": [
               "null",
               "string"
             ]
           },
-          "customerChangeNoticeHours": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
+          "address": {
             "type": [
-              "integer",
+              "null",
               "string"
-            ],
-            "format": "int32"
+            ]
+          },
+          "instagram": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

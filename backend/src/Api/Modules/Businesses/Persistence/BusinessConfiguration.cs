@@ -16,8 +16,9 @@ internal sealed class BusinessConfiguration : IEntityTypeConfiguration<Business>
         builder.HasIndex(b => b.Slug).IsUnique();
         builder.Property(b => b.TimeZone).HasMaxLength(64).IsRequired();
         builder.Property(b => b.Currency).HasColumnType("char(3)").IsRequired();
-        builder.Property(b => b.Phone).HasMaxLength(Business.PhoneMaxLength);
-        builder.Property(b => b.CustomerChangeNoticeHours).HasDefaultValue(Business.DefaultChangeNoticeHours);
+        builder.Property(b => b.WhatsAppPhone).HasColumnName("whatsapp_phone").HasMaxLength(20);
+        builder.Property(b => b.Address).HasMaxLength(Business.AddressMaxLength);
+        builder.Property(b => b.Instagram).HasMaxLength(30);
         builder.Property(b => b.CreatedAt).IsRequired();
     }
 }

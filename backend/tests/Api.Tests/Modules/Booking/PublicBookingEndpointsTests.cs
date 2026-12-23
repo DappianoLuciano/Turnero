@@ -1,8 +1,13 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Api.Modules.Notifications.Contracts;
 using Api.Tests.Infrastructure;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Api.Tests.Modules.Booking;
 
@@ -275,6 +280,125 @@ public sealed class PublicBookingEndpointsTests(PostgresFixture db) : IAsyncLife
         var customersB = await SendAsync(HttpMethod.Get, "/api/customers?search=Ana", tokenB);
 
         (await customersB.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("items").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_booking_queues_the_WhatsApp_confirmation_for_the_customer_and_a_rejected_one_does_not()
+    {
+        var notifier = new RecordingNotifier();
+        await using var app = db.Api.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IBookingNotifier>(notifier)));
+        using var client = app.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        var booking = new { professionalId = _lucas, serviceId = _cut, startsAt = At(10), customerName = "Ana Pérez", customerPhone = "11 5555-1234" };
+
+        var ok = await client.PostAsJsonAsync($"/api/public/{_t.A.Slug}/appointments", booking, Ct);
+        ok.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var sent = await notifier.NextAsync();
+        sent.CustomerName.ShouldBe("Ana Pérez");
+        sent.CustomerPhone.ShouldBe("11 5555-1234");
+        sent.ServiceName.ShouldBe("Corte");
+        sent.ProfessionalName.ShouldBe("Lucas");
+        sent.StartsAt.ShouldBe(At(10));
+        sent.TimeZone.ShouldBe("America/Argentina/Buenos_Aires");
+        sent.Price.ShouldBe(8500m);
+
+        // The same time again is taken: no message.
+        var taken = await client.PostAsJsonAsync($"/api/public/{_t.A.Slug}/appointments", booking, Ct);
+        taken.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        await Task.Delay(300, Ct);
+        notifier.Count.ShouldBe(0);
+    }
+
+    private sealed class RecordingNotifier : IBookingNotifier
+    {
+        private readonly ConcurrentQueue<BookingConfirmation> _sent = new();
+
+        public int Count => _sent.Count;
+
+        public void BookingConfirmed(BookingConfirmation confirmation) => _sent.Enqueue(confirmation);
+
+        /// <summary>The message is queued when the response completes, which can be just after the client reads it.</summary>
+        public async Task<BookingConfirmation> NextAsync()
+        {
+            for (var i = 0; i < 50; i++)
+            {
+                if (_sent.TryDequeue(out var confirmation))
+                {
+                    return confirmation;
+                }
+
+                await Task.Delay(100, Ct);
+            }
+
+            throw new TimeoutException("No booking confirmation was queued.");
+        }
+    }
+
+    [Fact]
+    public async Task The_customer_sees_and_cancels_their_booking_with_the_link_and_the_time_is_free_again()
+    {
+        var booked = await BookAsync(_t.A.Slug, At(10), "Ana", "1155550000");
+        booked.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var body = await booked.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var id = body.GetProperty("appointmentId").GetGuid();
+        var token = body.GetProperty("manageToken").GetString()!;
+
+        var managed = await SendAsync(HttpMethod.Get, $"/api/public/{_t.A.Slug}/appointments/{id}?token={token}", null);
+        managed.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var view = await managed.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        view.GetProperty("customerName").GetString().ShouldBe("Ana");
+        view.GetProperty("serviceName").GetString().ShouldBe("Corte");
+        view.GetProperty("canCancel").GetBoolean().ShouldBeTrue();
+
+        // A wrong token, or the right one on another business, looks like a missing appointment.
+        (await SendAsync(HttpMethod.Get, $"/api/public/{_t.A.Slug}/appointments/{id}?token=AAAAAAAAAAAAAAAAAAAAAA", null))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Get, $"/api/public/{_t.B.Slug}/appointments/{id}?token={token}", null))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Post, $"/api/public/{_t.A.Slug}/appointments/{id}/cancel", null, new { token = "x" }))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        (await SendAsync(HttpMethod.Post, $"/api/public/{_t.A.Slug}/appointments/{id}/cancel", null, new { token }))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var after = await (await SendAsync(HttpMethod.Get, $"/api/public/{_t.A.Slug}/appointments/{id}?token={token}", null))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        after.GetProperty("status").GetString().ShouldBe("Cancelled");
+        after.GetProperty("canCancel").GetBoolean().ShouldBeFalse();
+        var again = await SendAsync(HttpMethod.Post, $"/api/public/{_t.A.Slug}/appointments/{id}/cancel", null, new { token });
+        again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ErrorCodeAsync(again)).ShouldBe("cannot_cancel");
+
+        // The time can be booked again.
+        (await BookAsync(_t.A.Slug, At(10), "Beto", "1155550001")).StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task The_booking_link_serves_a_calendar_event_the_iphone_can_add()
+    {
+        var booked = await (await BookAsync(_t.A.Slug, At(10), "Ana", "1155550000"))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var id = booked.GetProperty("appointmentId").GetGuid();
+        var token = booked.GetProperty("manageToken").GetString()!;
+
+        var response = await SendAsync(HttpMethod.Get,
+            $"/api/public/{_t.A.Slug}/appointments/{id}/calendar.ics?token={token}", null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.ShouldBe("text/calendar");
+        var ics = await response.Content.ReadAsStringAsync(Ct);
+        ics.ShouldStartWith("BEGIN:VCALENDAR\r\n");
+        ics.ShouldContain($"DTSTART:{At(10).UtcDateTime:yyyyMMdd'T'HHmmss'Z'}");
+        ics.ShouldContain("SUMMARY:Corte en ");
+        ics.ShouldContain("TRIGGER:-PT120M");
+        // The link to change or cancel, folded at 75 bytes as RFC 5545 asks.
+        ics.Replace("\r\n ", string.Empty, StringComparison.Ordinal)
+            .ShouldContain($"https://turnero.test/r/{_t.A.Slug}/turno/{id}?t={token}");
+        ics.Split("\r\n").ShouldAllBe(line => System.Text.Encoding.UTF8.GetByteCount(line) <= 75);
+
+        (await SendAsync(HttpMethod.Get,
+                $"/api/public/{_t.A.Slug}/appointments/{id}/calendar.ics?token=AAAAAAAAAAAAAAAAAAAAAA", null))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private Task<HttpResponseMessage> AvailabilityAsync(string slug, Guid professional, Guid service, DateOnly date) =>

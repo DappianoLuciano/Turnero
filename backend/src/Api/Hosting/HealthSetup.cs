@@ -10,6 +10,9 @@ internal static class HealthSetup
     {
         app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = WriteJsonAsync })
             .AllowAnonymous();
+        // Liveness only (no checks run): what the host and the keep-awake pings use, so they never wake the database.
+        app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false, ResponseWriter = WriteJsonAsync })
+            .AllowAnonymous();
         return app;
     }
 

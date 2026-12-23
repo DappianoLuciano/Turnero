@@ -9,26 +9,22 @@ internal static class AppointmentsModule
 {
     public static IServiceCollection AddAppointmentsModule(this IServiceCollection services)
     {
-        services.AddOptions<AppointmentLinkOptions>()
-            .BindConfiguration(AppointmentLinkOptions.Section)
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
         return services.AddScoped<AppointmentBooking>().AddScoped<AppointmentViews>()
             .AddScoped<IAppointmentLookup, AppointmentLookup>()
             .AddScoped<IAppointmentStatistics, AppointmentStatistics>()
             .AddScoped<IAppointmentOccupancy, AppointmentOccupancy>()
             .AddScoped<IAppointmentCreator, AppointmentCreator>()
-            .AddScoped<IAppointmentLinks, AppointmentLinks>()
-            .AddScoped<IAppointmentSelfService, AppointmentSelfService>();
+            .AddScoped<ICustomerVisits, CustomerVisits>()
+            .AddScoped<IAppointmentSelfService, AppointmentSelfService>()
+            .AddScoped<IAppointmentReminders, AppointmentReminders>();
     }
 
     public static void MapAppointmentsEndpoints(ApiRouteGroups groups)
     {
         ListAppointments.Map(groups.Tenant);
-        ListReminders.Map(groups.Tenant);
-        MarkReminderSent.Map(groups.Tenant);
         CreateAppointment.Map(groups.Tenant);
         UpdateAppointment.Map(groups.Tenant);
         ChangeAppointmentStatus.Map(groups.Tenant);
+        ListCustomerAppointments.Map(groups.Tenant);
     }
 }
